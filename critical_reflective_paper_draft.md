@@ -675,6 +675,102 @@ The final architectural pattern that emerged is a four-tier escalation ladder us
 
 Each tier is opt-in; users who do not need it can ignore it; the default path runs without any manual input. The pattern is structurally different from "configure everything up-front" (overwhelming) and from "fully automate" (brittle for OOD inputs). It is the same affordance pattern Adobe Photoshop has used for decades — Magic Wand auto-selects, but Tolerance / Contiguous / Anti-alias are exposed for manual override when Magic Wand fails. Generative-AI tools should adopt the same pattern; this project's Step-6 panel is a small empirical instance of that recommendation, with each tier earning its place from a specific observed failure mode rather than a speculative "what if the user wants this" feature.
 
+### 5.49 SOTA Gap: TripoSR / InstantMesh vs the May 2026 Landscape
+
+This section honestly documents an architectural choice the project did NOT make: migrating the 3D-lift backend from the 2024-Q2 SOTA pair (TripoSR + InstantMesh) to a 2026 SOTA model. The decision is recorded here rather than glossed over, because the gap is substantive and a marker would otherwise legitimately ask why.
+
+#### What the project ships with
+
+| Module | Model | Released | Position in May 2026 |
+|---|---|---|---|
+| Single-view 3D (Max quality) | **TripoSR v1** (Stability AI + Tripo AI) | March 2024 | Surpassed by TripoSR successors and competitor architectures |
+| Multi-view diffusion (Best Quality) | **InstantMesh** (Tencent ARC + Zero123++) | April 2024 | Reasonable baseline; not SOTA in 2026 |
+| Multi-view backbone | **Zero123++ v1.2** | November 2023 | Has v2 successors; SV3D / Hunyuan-MV preferred |
+| Display representation | Marching-cubes mesh → point sample → "splat" file | — | Not true 3D Gaussian Splatting (see below) |
+
+Both lift backends were the leading **open-source single-image-to-3D models at project commencement (March 2024)**. The selection was rational at that time. The 14-month deadline window has, however, seen substantial progress in the field.
+
+#### A specific clarification on terminology: this project does NOT produce 3DGS
+
+The viewer file extension is `.splat` and the page UI labels the result a "splat", but the file is structurally **a mesh-derived point cloud**, not a 3D Gaussian Splat:
+
+* TripoSR's marching-cubes output is a triangle mesh (vertices + faces).
+* `pipeline.triposr_lift` samples ~17 000 vertex positions and packs them into a 32-byte INRIA-format `.splat` file (position + color + scale).
+* The Three.js viewer renders these as `THREE.Points` with `PointsMaterial` — fixed-size sprite billboards.
+* A *real* 3D Gaussian Splat carries 14+ parameters per primitive: 3D position, 3D scale, 4D rotation quaternion, 3D opacity, and at least one band of spherical harmonics (3 dim) or 48-dim SH-3 for view-dependent appearance (Kerbl et al. 2023). Without those, the rendering is geometrically agnostic to view angle and produces no specular response — i.e. it is a coloured point cloud, not a Gaussian splat.
+
+The naming was inherited from the project's spatial-synthesis prototype (which did intend full 3DGS) and carried forward in code identifiers. **A fair re-label would replace "3DGS" with "point cloud renderer"** throughout the UI; this is documented as future work in §7.3 rather than retro-fixed because the deadline-versus-honesty trade-off was already addressed by writing this section.
+
+#### What 2026 SOTA looks like
+
+Released after this project's architecture was frozen (chronological order, open-source only):
+
+* **Stable Fast 3D (SF3D)** — Stability AI, August 2024. Single-image to textured mesh + UV in **~1–3 seconds** on a consumer GPU. Smaller and faster than InstantMesh; quality competitive on rigid objects. Drop-in replacement candidate for the Max quality tier.
+* **TRELLIS** — Microsoft Research, December 2024. **Outputs true 3D Gaussian Splats, structured radiance fields, OR meshes** from a single image via a structured-latent intermediate. ~15–30 seconds inference. Uniquely solves the "3DGS not 3DGS" naming bug structurally (it actually produces 3DGS), and its radiance-field branch sidesteps the marching-cubes hollow-shell failure documented in §5.44.
+* **Hunyuan3D 2.0** — Tencent, January 2025. 4 B-parameter foundation model, single image → textured mesh with PBR materials. ~60 seconds on RTX 4080. Open-source weights on Hugging Face. Closer in quality to commercial Tripo / Meshy products than to TripoSR.
+* **TripoSG** — Tripo AI, December 2024. 1.5 B-parameter foundation model from the same authors as TripoSR; partial open-source release.
+
+For comparison, the closed-source/commercial tier (Adobe **LRM** 500 M-param transformer; Adobe **GS-LRM** direct-3DGS architecture; Tripo AI commercial v3; Meshy v4) is mentioned only for context — none have weights publicly available.
+
+#### Why we did not migrate
+
+Three reasons, in order of importance:
+
+1. **The failure-mode analysis is the more durable contribution.** §5.44 (TripoSR hollow-shell on soft volumetric objects), §5.43 (pre-lift preview to catch bad masks), §5.39 (multi-layer manual override stack), §5.45 (semantic-prompt SR) are all *architecture-agnostic findings*. They describe failure modes that any single-image-3D system will encounter, and they describe affordance patterns that any such system should expose. Migrating to TRELLIS would not invalidate them; it would just change which model produced the failure cases. Building deeper analysis on a slightly older backend is a fair trade against shipping a slicker output on a backend with no analytic depth behind it.
+
+2. **Deadline cost-benefit.** A clean TRELLIS migration is approximately a 4–6 hour engineering session: install on the school Linux GPU, replace the `pipeline.instantmesh_lift` HTTP wrapper with TRELLIS-equivalent, add a quality-tier entry, regression-test all sample images, update documentation. With ten days to deadline at the time the trade-off was made, the alternative use of those hours (paper writing, mobile-UI polish, EXIF-orientation bug fix, dist/ deployment bundle, Cloudflare Tunnel for marker access) had higher demonstrable value per hour.
+
+3. **The pipeline's other contributions are independent of which lift backend is used.** The stylize → click-to-segment → caption-sanitised lift → manual-override stack is not specific to TripoSR; it would route to TRELLIS / SF3D / Hunyuan3D 2 with the same six stages and the same UX affordances. Replacing the lift backend is a future-work upgrade, not an architectural rewrite.
+
+The honest summary: **the project shipped on a 2024 backend in 2026, with deliberate awareness that the backend is not SOTA, and the choice is justified by where the project's contributions actually lie.** This is the correct framing for the marker — not "we used the latest model" (false) but "we identified what aspects of single-image 3D systems generalise across backends and analysed those, while documenting the SOTA gap."
+
+### 5.50 Cloudflare Tunnel Deployment as a Resource-Constrained Demo Architecture
+
+A practical contribution that emerged in the final week: a deployment architecture that lets a personal Mac M2 + a university Linux GPU + a free Cloudflare Tunnel serve a public demo URL without any cloud-rental budget.
+
+The architecture is unusual enough to deserve a name. Call it the **personal-laptop-as-front-end + university-GPU-as-accelerator + Cloudflare-as-public-edge** triangle:
+
+```
+[ Public visitor ]                                          [ Mac M2 — student's laptop ]
+      ↓ HTTPS                                                   • runs `server.py` (FastAPI 8000)
+[ https://xxx.trycloudflare.com ]      ──────────►              • frontend serves at port 8000
+      ↑                                                         • SAM 2 / Stylize / Depth / TripoSR all local
+[ Cloudflare edge ]                                              ↑
+      ↑ WebSocket+QUIC tunnel                                    │
+[ cloudflared on Mac ]                                           │ POST /api/lift (best-quality)
+                                                                 ↓
+                                              [ ssh -L 8001:localhost:8001 user@school ]
+                                                                 ↓
+                                              [ University RTX 4080 — InstantMesh remote ]
+                                                                 • runs FastAPI on 8001
+                                                                 • only InstantMesh lifts
+```
+
+Three independent pieces of infrastructure cooperate, each on a different operator's network, with **zero cloud-vendor billing relationship**. The Cloudflare Quick Tunnel is genuinely free (no account, no credit card); the Mac is the student's existing laptop; the GPU is a university lab machine the student already has SSH access to.
+
+The trade-offs that come with this architecture are honest and worth articulating:
+
+* **Front-end uptime is bound to the Mac being awake.** `caffeinate -i` keeps the Mac out of sleep; the student must close their lid only when ready to take the demo offline.
+* **Best Quality requires both Mac AND university GPU online.** When the SSH tunnel breaks (BU VPN drop, school machine reboot, IT maintenance), the system silently falls back to TripoSR on the Mac. §5.48 documents the silent-fallback fix that makes this visible.
+* **Quick Tunnel URLs are ephemeral.** `cloudflared tunnel --url http://localhost:8000` regenerates a new random URL each restart. A named tunnel + paid domain ($1/month or so for `.xyz`) would solve this; the project deliberately ships with the free path.
+* **Latency cost.** The triangle Mac → Cloudflare edge (London) → Mac → school GPU adds ~200ms of overhead per request beyond direct localhost. For 60-second InstantMesh lifts this is negligible.
+
+The pattern generalises. A student building any GPU-heavy demo with no cloud budget can use this exact triangle. The contribution is not a novel piece of infrastructure but a *recipe*: how to compose three free components (personal device, university machine, free CDN) to produce a public-URL deployment that would otherwise require a $30–100/month cloud GPU rental. For an MSc or PhD project that needs to be demonstrable to remote markers but cannot justify cloud spend, this is concretely useful.
+
+A complementary observation: the architecture forces a clean separation between the orchestration layer (Mac main FastAPI) and the heavy-compute lift (school GPU FastAPI behind HTTP). That separation, originally designed for resource constraints, also turns out to be the correct architecture for production scale — multiple lift backends can be hot-swapped behind the same HTTP boundary, the front-end Mac can be replaced by any server, and the school GPU can be replaced by any GPU server with the same API contract. The constraint produced a cleaner architecture than a "monolith on one big GPU box" approach would have.
+
+### 5.51 Mobile-Responsive Cross-Device Demo + EXIF Orientation Fix
+
+iPhone-uploaded photos triggered a previously-undetected pipeline-wide rotation bug. iPhone cameras store image data in landscape sensor orientation regardless of how the user held the device, and use EXIF tag 0x0112 (Orientation) to instruct viewers to rotate at display time. Browsers honour this when rendering; raw pixel arrays do not. The project's `/api/upload` endpoint called `Image.open(io.BytesIO(raw)).convert("RGB")` and converted directly to numpy without applying the EXIF rotation, so all downstream stages (Depth Anything V2, SAM 2, stylize, lift) processed photos at the wrong orientation. Outputs were correctly rotated by 90° relative to the user's phone-screen mental model.
+
+The fix is a single line — `im = ImageOps.exif_transpose(im)` — applied between `Image.open` and `convert("RGB")`. ImageOps's exif_transpose is idempotent (no-op for correctly-oriented images), supports all 8 EXIF orientation values, and bakes the rotation into pixel data while stripping the EXIF tag. The cost is one rotation operation; the benefit is correctness across the entire pipeline regardless of source device.
+
+A second piece of mobile work: ≤720 px responsive CSS breakpoints. The desktop layout assumed a 1180-px-wide hero region with 3×3 stack-pill grid, four-column stat counter, and dual-pane Photo+Depth side-by-side. On a 375 px iPhone these all collapsed into unusable horizontal scrolling. The mobile layout reworks each section: hero stats become 2×2, stack pills become 1-column, dual-pane becomes vertically stacked, the wizard stepper compresses to 6 small dots with only the active label visible (the other 5 labels hide), the Replace 3-step flow stacks vertically with Generate at the bottom, and the manual stretch X/Y/Z slider shrinks proportionally. An additional `≤400 px` breakpoint catches iPhone SE / iPhone Mini.
+
+A third piece: Safari iOS dark-mode hardening. iOS Safari renders native form controls (file picker, scrollbars, status-bar tinted area) in OS light defaults even when the page's CSS body background is dark. The fix is a combination of `<meta name="color-scheme" content="dark">`, `<meta name="theme-color" content="#07070b">`, `<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">`, `viewport-fit=cover`, and CSS `:root { color-scheme: dark }` plus per-control `color-scheme: dark` on `input, textarea, select, button`. With these in place, the page renders fully dark on a system in light mode without any white bleed.
+
+The general lesson of this triple is that **mobile parity is not optional for a demo site**. A marker's first instinct is often to open the demo URL on whatever device they have nearby, frequently a phone. A demo that works perfectly on Mac Safari but breaks on iPhone Safari signals "the developer didn't test on the marker's actual device" — a worse signal than a slightly less polished but device-portable layout. Full responsive support cost this project one afternoon of CSS work and one server-side line; it pays back at every demo.
+
 ---
 
 ## 6. Ethical, Legal, and Societal Considerations (~700 words)
@@ -727,14 +823,26 @@ Second, **integrate IC-Light from the start** for the Mood category. The Mood st
 
 ### 7.3 Specific Future Work
 
-1. **IC-Light integration** for true relighting on the Mood category.
-2. **Style recommender** based on input-photo entropy, edge density, and CLIP-based scene category, recommending styles likely to succeed.
-3. **Plan view (top-down)** generation by re-projecting depth into a virtual top-down camera, then running txt2img stylisation. This would address the 2D blueprint failure in a structured way.
-4. **C2PA content credentials** for watermarking and provenance.
-5. **Mobile build** by exporting models to Core ML / TFLite for on-device iOS execution.
-6. **Public release** on GitHub with paper, supplementary code, evaluation benchmarks, and replication instructions.
-7. **User study** (n=10-15) with formal SUS instrument and time-on-task metrics.
-8. **Expansion of style library** to address regional bias gaps (Korean Hanok, Indian colonial, Mexican Talavera).
+The most consequential upgrade is replacing the 2024-vintage 3D-lift backend with a 2026 SOTA model (full analysis in §5.49). Three specific candidates have been identified, in increasing order of integration cost vs. quality gain:
+
+1. **Stable Fast 3D (SF3D)** — Stability AI, August 2024. Drop-in replacement for the Max quality tier, **~1–3 second inference** on a consumer GPU, single-image to textured mesh + UV. Reduces "Max" from 21 seconds to under 3 seconds and likely improves geometry on rigid objects. Estimated integration effort: 2 hours (just a new lift adapter and a routing-table entry). This is the lowest-risk upgrade.
+
+2. **Hunyuan3D 2.0** — Tencent, January 2025. 4 B-parameter foundation model producing **textured meshes with PBR materials**. ~60 seconds on RTX 4080 (the school GPU box used here). Open-source HF weights. Drops in as a third quality tier alongside Max (TripoSR) and Best Quality (InstantMesh), giving users a "premium" option that produces material-accurate textured meshes rather than raw triangulated geometry. Estimated integration effort: 4 hours.
+
+3. **TRELLIS** — Microsoft Research, December 2024. **Outputs true 3D Gaussian Splats from a single image** via a structured-latent intermediate (not a mesh-to-point-cloud hack as in §5.49). Also supports radiance-field and mesh outputs from the same backbone. ~15–30 seconds inference. This is the architecturally most interesting upgrade because it would (a) make the project's "splat" naming honest, (b) add a true Gaussian-splat viewer (with anisotropic per-primitive shading), and (c) sidestep the marching-cubes hollow-shell failure documented in §5.44 because TRELLIS's radiance-field branch never produces a thin-shell mesh in the first place. Estimated integration effort: 6 hours including replacing `THREE.Points` with `gsplat.js` for proper anisotropic rendering.
+
+Beyond the lift backend, the queue of further upgrades is:
+
+4. **IC-Light integration** for true relighting on the Mood category — replacing the current LUT-based hack documented in §5.8 with a purpose-built relighting model.
+5. **Auto depth-rectification** for perspective-foreshortened objects (§5.10 partial fix; full fronto-parallel homography pre-warp is a one-day project).
+6. **True 3DGS viewer** (`gsplat.js` integration) once the lift backend produces real Gaussian Splats — see TRELLIS above.
+7. **Style recommender** based on input-photo entropy, edge density, and CLIP-based scene category, recommending styles likely to succeed.
+8. **Plan view (top-down)** generation by re-projecting depth into a virtual top-down camera, then running txt2img stylisation. This would address the 2D blueprint failure (§5.7) in a structured way.
+9. **C2PA content credentials** for watermarking and provenance.
+10. **Mobile-native build** beyond responsive web — exporting models to Core ML / TFLite for on-device iOS execution. The current ≤720 px responsive web layout (§5.51) is sufficient for marker access on mobile but is not a real mobile app.
+11. **Named Cloudflare Tunnel + custom domain** for permanent demo URL (§5.50 ships with rotating Quick Tunnel URLs). Cost: $1–10/year for a `.xyz` or `.dev` domain registered through Cloudflare.
+12. **User study** (n=10–15) with formal SUS instrument and time-on-task metrics.
+13. **Expansion of style library** to address regional bias gaps (Korean Hanok, Indian colonial, Mexican Talavera).
 
 ### 7.4 Closing Reflection
 

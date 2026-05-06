@@ -1662,17 +1662,42 @@ function openConfirmPanel() {
     // user is already looking (above the Use this mask button).
     $('#gran-row').parentNode.insertBefore(panel, $('#gran-row'));
   }
+  // Use the manual_label if user already set one; otherwise the auto-detected label.
+  const initialLabel = state.manualLabel || objLabel;
+
   panel.innerHTML =
     `<div class="confirm-title">Ready to apply this mask?</div>` +
     `<div class="confirm-row">${modeBlurb}</div>` +
-    `<div class="confirm-row hint">Object: <strong>${objLabel}</strong>` +
-    (lvl ? ` · ${lvl.n_pixels.toLocaleString()} px (${(lvl.coverage*100).toFixed(1)}% of image)` : '') +
+    `<div class="confirm-row hint">` +
+    `  <span class="confirm-obj-label">Object:</span>` +
+    `  <input type="text" id="confirm-obj-input"` +
+    `         class="confirm-obj-input" value="${initialLabel.replace(/"/g, '&quot;')}"` +
+    `         placeholder="e.g. 台灯灯罩, chair backrest"` +
+    `         autocomplete="off" spellcheck="false">` +
+    (lvl ? `  <span class="confirm-obj-meta">${lvl.n_pixels.toLocaleString()} px · ${(lvl.coverage*100).toFixed(1)}%</span>` : '') +
     `</div>` +
+    `<div class="confirm-row hint confirm-helper">✎ Edit above to rename the object before lift — sent to TripoSR/InstantMesh as semantic prompt.</div>` +
     `<div class="confirm-actions">` +
     `  <button type="button" class="ghost" id="confirm-back">← Adjust mask</button>` +
     `  <button type="button" class="primary" id="confirm-go">Confirm → Run</button>` +
     `</div>`;
   panel.classList.add('open');
+
+  // Wire up inline label edit — write back to state.manualLabel on every change
+  const labelInput = $('#confirm-obj-input');
+  if (labelInput) {
+    labelInput.addEventListener('input', () => {
+      const v = labelInput.value.trim();
+      state.manualLabel = v || null;
+    });
+    // Enter key = confirm (skip clicking the button)
+    labelInput.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        $('#confirm-go')?.click();
+      }
+    });
+  }
 
   $('#confirm-back')?.addEventListener('click', closeConfirmPanel);
   $('#confirm-go')?.addEventListener('click', async () => {

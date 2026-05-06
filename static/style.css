@@ -3877,6 +3877,712 @@ button.hero-stat.is-popover-open .hero-stat-cue {
   font-weight: 600;
 }
 
+/* ════════════════════════════════════════════════════════════════════════ */
+/* MOBILE OPTIMISATION (≤ 720 px)                                            */
+/* ──────────────────────────────────────────────────────────────────────── */
+/* Phone screens are 380-430 px wide.  Compress vertical / horizontal       */
+/* paddings, shrink the wizard stepper to a 6-dot ribbon (no labels        */
+/* below dots — just the active label), shrink hero typography by ~30%,   */
+/* and rein in any element that was tuned for 1180 px desktop.            */
+
+@media (max-width: 720px) {
+  /* Header band */
+  header {
+    padding: 12px 16px !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 6px;
+  }
+  header h1 {
+    font-size: 18px !important;
+  }
+  header p, .header-meta {
+    font-size: 12px !important;
+  }
+
+  /* Hero region — collapse padding, shrink title */
+  .hero {
+    padding: 32px 16px 28px !important;
+  }
+  .hero-title {
+    font-size: clamp(36px, 9vw, 56px) !important;
+    letter-spacing: -0.025em !important;
+  }
+  .hero-sub {
+    font-size: 15px !important;
+    line-height: 1.55 !important;
+    margin-bottom: 24px !important;
+  }
+  .hero-tag {
+    font-size: 10px !important;
+    padding: 4px 10px !important;
+    margin-bottom: 16px !important;
+  }
+  .hero-stats {
+    gap: 8px !important;
+    margin: 20px 0 !important;
+  }
+  .hero-stat {
+    padding: 12px !important;
+  }
+  .hero-stat-num {
+    font-size: 24px !important;
+  }
+  .hero-stat-lbl {
+    font-size: 10px !important;
+  }
+  .hero-stat-cue {
+    top: 8px !important;
+    right: 10px !important;
+    font-size: 11px !important;
+  }
+  .hero-stack {
+    gap: 6px !important;
+    margin-bottom: 20px !important;
+  }
+  .stack-pill {
+    padding: 10px 14px !important;
+    font-size: 12px !important;
+  }
+  button.stack-pill::after {
+    top: 8px !important;
+    right: 10px !important;
+    font-size: 11px !important;
+  }
+  .hero-pipeline {
+    flex-direction: column !important;
+    gap: 6px !important;
+    padding: 12px !important;
+  }
+  .hero-pipeline > .pl-arrow {
+    transform: rotate(90deg);
+    margin: 4px 0;
+  }
+  .pl-step {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  /* ── Wizard stepper: 6 dots in a row, no overflow ──────────────────── */
+  /* Desktop has 32×32 dots + labels below; on phones the labels collide */
+  /* into a grey blur.  Compress to 24px dots, hide non-active labels,   */
+  /* show only the active step label below the ribbon.                   */
+  nav#stepper {
+    margin-bottom: 16px !important;
+    padding: 8px 12px 16px !important;
+  }
+  #stepper ol {
+    gap: 0 !important;
+    padding: 0 8px !important;
+  }
+  #stepper .step .dot {
+    width: 26px !important;
+    height: 26px !important;
+    font-size: 11px !important;
+  }
+  #stepper .step .lbl {
+    font-size: 9px !important;
+    letter-spacing: 0.04em !important;
+    /* Hide labels for inactive steps; only the active one remains */
+    display: none;
+  }
+  #stepper .step.active .lbl,
+  #stepper .step.done .lbl {
+    display: block;
+  }
+  /* Connector line — center it with the smaller dots */
+  #stepper ol::before {
+    top: 14px !important;
+  }
+
+  /* Wizard step containers */
+  .wizard-step {
+    padding: 0 14px !important;
+  }
+  .wizard-step .step-header h2 {
+    font-size: 24px !important;
+  }
+  .wizard-step .step-header p {
+    font-size: 14px !important;
+  }
+
+  /* Dual-pane (Photo + Depth, Original + Stylized) → stack vertically */
+  .dual-pane {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+
+  /* Step 6 layout: source pane and viewer pane stack vertically */
+  #layout {
+    grid-template-columns: 1fr !important;
+    gap: 16px !important;
+  }
+  #src-stage, #viewer-stage {
+    aspect-ratio: 1 / 1 !important;
+  }
+
+  /* Multi-grid (3 stylized results + multi-view debug) → 1 col on phone */
+  .multi-grid {
+    grid-template-columns: 1fr !important;
+  }
+  /* TripoSR debug 8 views in mobile → 4 cols */
+  #triposr-views > div:last-child {
+    grid-template-columns: repeat(4, 1fr) !important;
+  }
+
+  /* Replace panel — stack inputs */
+  .replace-inputs {
+    grid-template-columns: 1fr !important;
+    gap: 8px !important;
+  }
+  .replace-flow-hint {
+    flex-direction: column !important;
+    gap: 6px !important;
+  }
+
+  /* Stretch panel — keep horizontal on phone but tighter */
+  .stretch-axis {
+    grid-template-columns: 20px 1fr 50px !important;
+    gap: 8px !important;
+  }
+
+  /* Fallback / quality-hint banners — wrap content cleanly */
+  .quality-hint, .fallback-banner {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 8px !important;
+  }
+  .quality-hint .qh-cta {
+    width: 100% !important;
+  }
+
+  /* Popovers — full-width on phone, no side margins */
+  .stack-pill-popover {
+    max-width: calc(100vw - 16px) !important;
+  }
+
+  /* Example hero strip — fewer columns */
+  .hero-examples-strip {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 8px !important;
+  }
+}
+
+/* ── Force dark on ALL native controls (light-mode white-bleed fix) ────── */
+/* iOS Safari and some macOS Safari versions render native controls       */
+/* (text inputs, file pickers, selects, scrollbars, dialogs) using OS    */
+/* light defaults even when our body bg is dark.  These rules force a    */
+/* uniform dark appearance regardless of system preference.              */
+html {
+  color-scheme: dark !important;
+  background: #07070b !important;
+}
+input, textarea, select, button {
+  color-scheme: dark !important;
+}
+/* Webkit scrollbars (Safari + Chrome) */
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+  background: #07070b;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  border: 3px solid #07070b;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 106, 61, 0.4);
+}
+::-webkit-scrollbar-corner {
+  background: #07070b;
+}
+/* Safari iOS: cover the rubber-band overscroll area in dark too */
+@supports (-webkit-touch-callout: none) {
+  html, body {
+    background-color: #07070b !important;
+  }
+}
+/* iPhone notch / safe area: extend dark bg to safe-area-inset */
+body {
+  padding-top: env(safe-area-inset-top, 0);
+  padding-bottom: env(safe-area-inset-bottom, 0);
+}
+
+/* ════════════════════════════════════════════════════════════════════════ */
+/* V6.2 · FINAL FORCE-DARK FOR LEGACY CONTAINERS                           */
+/* ──────────────────────────────────────────────────────────────────────── */
+/* The v6.1 force-dark caught hero/stepper/popovers but missed several    */
+/* legacy container classes that hard-coded `background: #ffffff` in the  */
+/* original light-mode-only CSS (#upload-drop, .pane, .dual-pane>div,     */
+/* .confirm-panel, .style-card, .upscale-card, etc.).  In light system    */
+/* preference these still rendered as huge white boxes around the step    */
+/* content.  This block force-overrides them all to v6 dark glass.        */
+/* ════════════════════════════════════════════════════════════════════════ */
+
+/* Stepper sticky bar — was rgba(250,250,249,0.7) in light system mode */
+nav#stepper {
+  background: rgba(7, 7, 11, 0.85) !important;
+  backdrop-filter: saturate(180%) blur(16px) !important;
+  -webkit-backdrop-filter: saturate(180%) blur(16px) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+}
+
+/* Step 1 — Upload drop zone */
+#upload-drop {
+  background: rgba(255, 255, 255, 0.035) !important;
+  border: 1px dashed rgba(255, 255, 255, 0.18) !important;
+  color: var(--txt-base, #c5c6d0) !important;
+}
+#upload-drop:hover, #upload-drop.dragover {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border-color: rgba(255, 106, 61, 0.45) !important;
+}
+
+/* Step 2 / Step 4 — dual pane (Photo+Depth, Original+Stylized) wrapper divs */
+.dual-pane > div {
+  background: rgba(255, 255, 255, 0.025) !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-radius: 14px !important;
+  padding: 12px !important;
+  color: var(--txt-base, #c5c6d0) !important;
+}
+.dual-pane > div h4 {
+  color: var(--txt-mute, #7a7c8a) !important;
+  font-family: 'JetBrains Mono', ui-monospace, monospace !important;
+  font-size: 11px !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.10em !important;
+  margin: 0 0 8px 0 !important;
+}
+
+/* Step 5 — Confirm panel */
+.confirm-panel {
+  background: rgba(255, 255, 255, 0.025) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: var(--txt-base, #c5c6d0) !important;
+}
+
+/* Step 3 — Style cards */
+.style-card {
+  background: rgba(255, 255, 255, 0.035) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: var(--txt-base, #c5c6d0) !important;
+}
+.style-card:hover {
+  border-color: rgba(255, 106, 61, 0.30) !important;
+}
+
+/* Step 6 — Source pane and Result pane */
+.pane, #src-pane, #viewer-pane {
+  background: rgba(255, 255, 255, 0.025) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 16px !important;
+  color: var(--txt-base, #c5c6d0) !important;
+}
+
+/* Step 6 — inner panels of Source pane that previously rendered white */
+.multiselect-hint, #src-controls, #viewer-stage {
+  background: transparent !important;
+  color: var(--txt-base, #c5c6d0) !important;
+}
+.multiselect-hint kbd {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: var(--txt-strong, #f5f5fa) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  border-radius: 4px !important;
+  padding: 1px 6px !important;
+  font-family: 'JetBrains Mono', ui-monospace, monospace !important;
+  font-size: 11px !important;
+}
+#src-controls .row {
+  background: transparent !important;
+  color: var(--txt-base, #c5c6d0) !important;
+}
+#src-controls label {
+  color: var(--txt-mute, #7a7c8a) !important;
+}
+
+/* Granularity row */
+.gran-row {
+  background: rgba(255, 255, 255, 0.025) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 10px !important;
+  padding: 10px 12px !important;
+}
+.gran-anchor {
+  color: var(--txt-mute, #7a7c8a) !important;
+  font-family: 'JetBrains Mono', ui-monospace, monospace !important;
+  font-size: 11px !important;
+}
+
+/* Classify banner */
+#classify-banner, .banner {
+  background: rgba(255, 255, 255, 0.025) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: var(--txt-base, #c5c6d0) !important;
+  border-radius: 12px !important;
+  padding: 10px 14px !important;
+}
+#classify-label {
+  color: #ff8557 !important;
+  font-weight: 600 !important;
+}
+#classify-cat, #classify-note, #undo-hint {
+  color: var(--txt-mute, #7a7c8a) !important;
+}
+
+/* Replace-row HIDDEN class fix: my `display: flex !important` was beating
+   the .hidden { display: none } cascade.  Force hidden to win. */
+#replace-row.hidden {
+  display: none !important;
+}
+
+/* ── Confirm panel inline label edit ──────────────────────────────────── */
+.confirm-obj-label {
+  color: var(--txt-mute, #7a7c8a) !important;
+  font-weight: 500;
+  margin-right: 8px;
+}
+.confirm-obj-input {
+  display: inline-block !important;
+  width: auto !important;
+  min-width: 200px !important;
+  max-width: 320px !important;
+  padding: 6px 12px !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  color: #ff8557 !important;
+  background: rgba(255, 106, 61, 0.08) !important;
+  border: 1px solid rgba(255, 106, 61, 0.30) !important;
+  border-radius: 8px !important;
+  font-family: inherit !important;
+  outline: none !important;
+  transition: border-color .2s ease, background .2s ease, box-shadow .2s ease;
+  vertical-align: middle;
+}
+.confirm-obj-input:focus {
+  border-color: rgba(255, 106, 61, 0.65) !important;
+  background: rgba(255, 106, 61, 0.12) !important;
+  box-shadow: 0 0 0 3px rgba(255, 106, 61, 0.18) !important;
+}
+.confirm-obj-input::placeholder {
+  color: rgba(255, 106, 61, 0.45);
+  font-style: italic;
+}
+.confirm-obj-meta {
+  color: var(--txt-mute, #7a7c8a) !important;
+  font-family: 'JetBrains Mono', ui-monospace, monospace !important;
+  font-size: 12px !important;
+  margin-left: 12px;
+  white-space: nowrap;
+}
+.confirm-helper {
+  color: var(--txt-mute, #7a7c8a) !important;
+  font-size: 12px !important;
+  font-style: italic;
+  opacity: 0.85;
+  margin-top: 4px;
+}
+
+/* ════════════════════════════════════════════════════════════════════════ */
+/* v6.5 · src-stage canvas always visible + lift-preview as PIP             */
+/* ──────────────────────────────────────────────────────────────────────── */
+/* Bug: after clicking on the source image to segment, the canvas was      */
+/* collapsing to 0 height because nothing held it open while the lift-     */
+/* preview thumbnail (which appears below) pushed everything down. Plus    */
+/* the lift-preview was eating ~280 px of vertical space — enough to make */
+/* the user feel like the source image had "disappeared".                  */
+/*                                                                          */
+/* Fix design (Figma / Adobe minimap pattern):                             */
+/*   1. Force #src-stage to a guaranteed minimum height + 1:1 aspect      */
+/*   2. Reposition #lift-preview as a 140×140 floating PIP in the          */
+/*      bottom-right corner of #src-stage — it OVERLAPS the source         */
+/*      instead of pushing it down                                         */
+/*   3. PIP gets a frosted-glass border + drop shadow so it reads as      */
+/*      "secondary information overlay" not "primary content"             */
+/* ════════════════════════════════════════════════════════════════════════ */
+
+/* 1. Force src-stage to be always visible at full aspect */
+#src-stage {
+  position: relative !important;
+  width: 100% !important;
+  aspect-ratio: 1 / 1 !important;
+  min-height: 320px !important;
+  background: rgba(0, 0, 0, 0.40) !important;
+  border-radius: 12px !important;
+  overflow: hidden !important;
+  display: block !important;
+}
+#src-canvas, #overlay-canvas {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+#viewer-stage {
+  position: relative !important;
+  width: 100% !important;
+  aspect-ratio: 1 / 1 !important;
+  min-height: 320px !important;
+  background: rgba(0, 0, 0, 0.40) !important;
+  border-radius: 12px !important;
+}
+
+/* 2. lift-preview as a floating PIP in src-stage's bottom-right corner */
+.lift-preview {
+  position: absolute !important;
+  bottom: 12px !important;
+  right: 12px !important;
+  width: 144px !important;
+  height: auto !important;
+  z-index: 5 !important;
+  margin-top: 0 !important;
+  padding: 8px !important;
+  background: rgba(15, 15, 22, 0.85) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 10px !important;
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  transition: opacity .2s ease;
+}
+.lift-preview-header {
+  margin-bottom: 4px !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 2px;
+}
+.lift-preview-title {
+  font-size: 9px !important;
+  letter-spacing: 0.06em !important;
+}
+.lift-preview-meta {
+  font-size: 9px !important;
+  font-family: 'JetBrains Mono', ui-monospace, monospace !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 128px;
+}
+#lift-preview-canvas {
+  width: 128px !important;
+  height: 128px !important;
+  max-width: 128px !important;
+  border-radius: 6px !important;
+}
+/* On hover, slight lift to show it's interactive (it isn't, but visual feedback) */
+.lift-preview:hover {
+  border-color: rgba(255, 106, 61, 0.30) !important;
+}
+
+/* JS appends .lift-preview right after #src-stage; we need to MOVE it
+   inside #src-stage visually — but DOM structure is locked.  Workaround:
+   parent .pane uses position:relative, lift-preview uses absolute relative
+   to that.  Hijack the bottom-right of the SOURCE PANE itself instead of
+   src-stage (close enough — overlaps the source canvas's bottom corner). */
+.pane {
+  position: relative !important;
+}
+.lift-preview {
+  /* Anchor to source-pane (which is the closest positioned ancestor) */
+  bottom: 200px !important;       /* leave room for keyboard hints + brush slider */
+  right: 16px !important;
+}
+@media (max-width: 720px) {
+  .lift-preview {
+    bottom: 160px !important;
+    width: 100px !important;
+  }
+  #lift-preview-canvas {
+    width: 84px !important;
+    height: 84px !important;
+  }
+  .lift-preview-meta { display: none !important; }
+}
+.pane-header {
+  color: var(--txt-strong, #f5f5fa) !important;
+  background: transparent !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+}
+
+/* Upscale modal (the "going to 1536px" card) */
+.upscale-card {
+  background: rgba(15, 15, 22, 0.95) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  color: var(--txt-base, #c5c6d0) !important;
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+}
+
+/* Style tab active state (when picking categories) */
+.style-tab.active {
+  background: rgba(255, 106, 61, 0.15) !important;
+  color: #ff8557 !important;
+  border-color: rgba(255, 106, 61, 0.40) !important;
+}
+.style-tab:hover {
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: var(--txt-strong, #f5f5fa) !important;
+}
+
+/* Lift preview thumbnail wrapper (seen in screenshots) */
+.lift-preview {
+  background: rgba(255, 255, 255, 0.025) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Status bar / placeholder text */
+#status-bar, #stylize-status, #viewer-placeholder {
+  color: var(--txt-mute, #7a7c8a) !important;
+  background: transparent !important;
+}
+
+/* Placeholder boxes (e.g. "Not yet rendered.") */
+.placeholder, #stylize-pending {
+  background: rgba(255, 255, 255, 0.025) !important;
+  border: 1px dashed rgba(255, 255, 255, 0.15) !important;
+  color: var(--txt-mute, #7a7c8a) !important;
+}
+
+/* Multi-grid cells (3 stylized results, confirm thumbnails) — both
+   class names: legacy .multi-cell + actual .multi-card from app.js  */
+.multi-cell, .multi-card, #confirm-grid > * {
+  background: rgba(255, 255, 255, 0.035) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: var(--txt-base, #c5c6d0) !important;
+}
+/* Inner placeholder + status line + chip controls inside a multi-card */
+.multi-card .multi-name {
+  color: var(--txt-strong, #f5f5fa) !important;
+}
+.multi-card .multi-pending {
+  background: rgba(255, 255, 255, 0.025) !important;
+  color: var(--txt-mute, #7a7c8a) !important;
+}
+.multi-card .multi-status {
+  color: var(--txt-mute, #7a7c8a) !important;
+  background: transparent !important;
+}
+.multi-card .strength-pill {
+  background: rgba(255, 106, 61, 0.15) !important;
+  color: #ff8557 !important;
+  border: 1px solid rgba(255, 106, 61, 0.30) !important;
+}
+.multi-card .mini-chip,
+.multi-card .download-btn,
+.multi-card .rerender-btn {
+  background: rgba(255, 255, 255, 0.04) !important;
+  color: var(--txt-base, #c5c6d0) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+.multi-card .rerender-btn:hover,
+.multi-card .mini-chip:hover {
+  background: rgba(255, 106, 61, 0.10) !important;
+  border-color: rgba(255, 106, 61, 0.30) !important;
+  color: #ff8557 !important;
+}
+
+/* Wizard step containers — make sure they don't render white frames */
+.wizard-step {
+  background: transparent !important;
+}
+
+/* Caption row (Step 2) */
+.caption-row {
+  background: rgba(255, 255, 255, 0.025) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 12px !important;
+  padding: 14px !important;
+}
+.caption-row label, .caption-row .hint {
+  color: var(--txt-mute, #7a7c8a) !important;
+}
+.caption-row textarea, #scene-caption {
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  color: var(--txt-strong, #f5f5fa) !important;
+  border-radius: 8px !important;
+}
+
+/* Form selects, inputs, buttons that might have white in light mode */
+select, .select, input[type="text"], input[type="number"], textarea {
+  background: rgba(255, 255, 255, 0.04) !important;
+  color: var(--txt-strong, #f5f5fa) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+select option {
+  background: #11111a !important;
+  color: var(--txt-strong, #f5f5fa) !important;
+}
+
+/* Ghost buttons (Back, Cancel, etc.) */
+button.ghost, .ghost {
+  background: rgba(255, 255, 255, 0.04) !important;
+  color: var(--txt-base, #c5c6d0) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+button.ghost:hover, .ghost:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: var(--txt-strong, #f5f5fa) !important;
+}
+
+/* Step nav row (Continue / Back buttons at bottom of each step) */
+.step-nav, .step6-nav {
+  background: transparent !important;
+}
+
+/* Intensity preset chips (Subtle / Balanced / Bold) */
+.preset-chip {
+  background: rgba(255, 255, 255, 0.04) !important;
+  color: var(--txt-base, #c5c6d0) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+.preset-chip.active {
+  background: rgba(255, 106, 61, 0.15) !important;
+  color: #ff8557 !important;
+  border-color: rgba(255, 106, 61, 0.40) !important;
+}
+
+/* Checkbox label */
+label.check {
+  color: var(--txt-base, #c5c6d0) !important;
+}
+
+/* Action tabs (3D rotate / Erase / Replace pills) */
+.action-tabs {
+  background: rgba(255, 255, 255, 0.025) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+.action-tabs .tab {
+  color: var(--txt-mute, #7a7c8a) !important;
+}
+.action-tabs input[type="radio"]:checked + span {
+  color: var(--txt-strong, #f5f5fa) !important;
+}
+.action-tabs .tab:has(input:checked) {
+  background: rgba(255, 255, 255, 0.06) !important;
+}
+
+/* Extra-small phones (≤ 380 px iPhone SE etc.) */
+@media (max-width: 400px) {
+  .hero-stats {
+    grid-template-columns: 1fr 1fr !important;
+  }
+  .hero-stack {
+    grid-template-columns: 1fr !important;
+  }
+  /* Stepper dots get even smaller */
+  #stepper .step .dot {
+    width: 22px !important;
+    height: 22px !important;
+    font-size: 10px !important;
+  }
+  #stepper ol::before {
+    top: 12px !important;
+  }
+}
+
 /* ── Stretch row (viewer-side perspective foreshortening fix) ──────────── */
 .stretch-row {
   margin-top: 12px;

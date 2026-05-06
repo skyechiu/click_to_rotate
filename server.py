@@ -449,6 +449,21 @@ async def upload(file: UploadFile = File(...)):
 
     try:
         with Image.open(io.BytesIO(raw)) as im:
+            # ── EXIF orientation fix ─────────────────────────────────────
+            # iPhone (and any phone) cameras store images in their native
+            # SENSOR orientation — almost always landscape — and use EXIF
+            # tag 0x0112 (Orientation) to tell viewers "rotate this 90°
+            # CW for display."  Browsers honour this when SHOWING the
+            # file, but raw pixel arrays do not — so without an explicit
+            # transpose, our pipeline (depth, segment, stylize, lift) all
+            # see a sideways photo and produce sideways outputs.
+            #
+            # ImageOps.exif_transpose returns a NEW image with the
+            # rotation baked into pixel data and the EXIF tag stripped.
+            # Idempotent (no-op for already-correctly-oriented images),
+            # cheap (single rotation), works for all 8 EXIF orientations.
+            from PIL import ImageOps
+            im = ImageOps.exif_transpose(im)
             # Some HEICs and CMYK JPEGs need an explicit RGB conversion
             # via the "RGB" mode; .convert handles both.
             img = np.array(im.convert("RGB"))
