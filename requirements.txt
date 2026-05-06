@@ -1,0 +1,54 @@
+# click_to_rotate -- Mac (MPS) friendly versions
+# All comments are ASCII to keep pip's parser happy across versions.
+
+# ----- Web server -----
+fastapi>=0.110
+uvicorn[standard]>=0.27
+python-multipart>=0.0.9
+pillow>=10.0
+
+# ----- ML core -----
+numpy>=1.24
+opencv-python>=4.8
+torch>=2.1
+transformers>=4.40
+huggingface_hub>=0.20
+
+# ----- Stage 1: SAM2 (click-prompt segmentation) -----
+# Not on PyPI -- install separately AFTER this file:
+#   pip install git+https://github.com/facebookresearch/sam2.git
+# If skipped, the click step falls back to a cv2 floodFill approximation.
+
+# ----- Stage 5: diffusion-based style-aware harmonize -----
+# SD 1.5 inpaint + IP-Adapter. Roughly 5 GB of weights download into cache/hf/
+# on first use. Without these, harmonize_composite() falls back to v1 alpha.
+diffusers>=0.27
+accelerate>=0.28
+safetensors>=0.4
+einops>=0.7
+
+# ----- Stage 4 (optional): Zero123-plus back-side multi-view -----
+# Already covered by the diffusers install above. Enable in code by uncommenting
+# the custom_pipeline fetch in pipeline/render_views.py.
+
+# ============================================================================
+# v2 high-quality multi-view pipeline (medium / high / max presets)
+# ============================================================================
+
+# ----- ImageDream / MVDream (replaces Zero123) -----
+# Joint 4-view diffusion. Uses ashawkey's diffusers ports; downloads weights
+# on first call into cache/hf/. Requires trust_remote_code=True.
+# Already covered by diffusers above; nothing extra to install.
+
+# ----- Marigold-Normals (per-view normal maps for "high" / "max") -----
+# Already covered by diffusers above. Weights ~1 GB.
+
+# ----- DUSt3R cross-view pointmap prior ("max" preset only) -----
+# Heavy: ~2.4 GB checkpoint. Install separately:
+#   pip install git+https://github.com/naver/dust3r.git
+# If absent, the "max" preset transparently degrades to "high".
+
+# ----- Optimisation primitives -----
+# Already covered: torch, numpy. The differentiable splatter in
+# pipeline/gs_optimizer.py is pure PyTorch (no CUDA gsplat extension).
+

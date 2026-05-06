@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.Python
+*.egg-info/
+
+# Project caches (大文件 + 个人)
+cache/
+*.splat
+*.obj
+*.glb
+
+# OS junk
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+*.swp
+
+# LibreOffice / Office lock files
+.~lock.*
+*.tmp
+
+# Local secrets
+.env
+.env.local

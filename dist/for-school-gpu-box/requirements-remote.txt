@@ -1,0 +1,42 @@
+# click_to_rotate · 学校 GPU 电脑端依赖
+# ======================================
+# 只装 InstantMesh remote server 需要的包，不装 Mac 端 stylize/depth/SAM 那些
+# (那些只在 Mac 跑)。装完之后再 cd InstantMesh && pip install -r requirements.txt
+# 把 InstantMesh 自己的 nvdiffrast / kaolin / 等 CUDA-only 扩展装上。
+
+# === Web framework (FastAPI service wrapper) ===
+fastapi>=0.110.0
+uvicorn[standard]>=0.27.0
+python-multipart>=0.0.7
+pydantic>=2.6.0
+
+# === Image / numerics ===
+pillow>=10.0.0
+numpy>=1.24.0,<2.0.0  # InstantMesh deps need numpy 1.x
+opencv-python-headless>=4.8.0  # headless on server (no GUI)
+scikit-image>=0.22.0
+trimesh>=4.0.0
+
+# === Torch (装 CUDA 12.1 版本; 改成你 GPU 实际 CUDA 版本) ===
+# 用官方 wheel index 装 cu121:
+#   pip install torch --index-url https://download.pytorch.org/whl/cu121
+# 或在该机器上让 conda 装:
+#   conda install pytorch pytorch-cuda=12.1 -c pytorch -c nvidia
+torch>=2.1.0
+torchvision>=0.16.0
+
+# === HuggingFace Hub for downloading InstantMesh weights ===
+huggingface-hub>=0.20.0
+diffusers>=0.27.0
+transformers>=4.36.0
+accelerate>=0.27.0
+safetensors>=0.4.0
+
+# === Networking (the Mac side calls us via HTTP) ===
+requests>=2.31.0
+httpx>=0.26.0
+
+# === Utilities ===
+einops>=0.7.0
+omegaconf>=2.3.0
+tqdm>=4.66.0

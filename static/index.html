@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>click_to_rotate</title>
+
+<!-- Premium typography: Inter (sans, all weights with OpenType features)
+     + JetBrains Mono (code/numbers/technical). Same fonts that Linear,
+     Vercel, Stripe and other top product sites use. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link
+  href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+  rel="stylesheet">
+
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>click_to_rotate</h1>
+    <p>Single-image scene editor · depth · stylize · 3D rotate</p>
+  </div>
+  <div class="header-meta">
+    <a class="meta-link" href="#" target="_blank" rel="noopener">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+      GitHub
+    </a>
+    <span id="device-tag">device: …</span>
+  </div>
+</header>
+
+<!-- ── Hero: project pitch + pipeline + example scenes ──────────────────── -->
+<section class="hero">
+  <div class="hero-inner">
+    <div class="hero-tag reveal">MSc Generative AI for Media · NCCA</div>
+    <h1 class="hero-title reveal" style="--d:80ms">
+      Click any object,<br>
+      <span class="hero-title-accent">rotate it in 3D.</span>
+    </h1>
+    <p class="hero-sub reveal" style="--d:160ms"
+       data-typewriter="A single-image indoor scene editor.&#10;Upload one photo → apply 53 photoreal styles → click any object → lift it to a 3D mesh and orbit freely.">A single-image indoor scene editor.
+Upload one photo → apply 53 photoreal styles → click any object → lift it to a 3D mesh and orbit freely.</p>
+
+    <!-- Headline stats — counted up on first scroll into view; clickable to
+         open a popover showing the breakdown of what each number represents. -->
+    <div class="hero-stats reveal" style="--d:240ms">
+      <button type="button" class="hero-stat" data-stat-key="styles">
+        <span class="hero-stat-num" data-counter-to="53">0</span>
+        <span class="hero-stat-lbl">Styles</span>
+        <span class="hero-stat-cue">↗</span>
+      </button>
+      <button type="button" class="hero-stat" data-stat-key="categories">
+        <span class="hero-stat-num" data-counter-to="6">0</span>
+        <span class="hero-stat-lbl">Categories</span>
+        <span class="hero-stat-cue">↗</span>
+      </button>
+      <button type="button" class="hero-stat" data-stat-key="models">
+        <span class="hero-stat-num" data-counter-to="9">0</span>
+        <span class="hero-stat-lbl">SOTA Models</span>
+        <span class="hero-stat-cue">↗</span>
+      </button>
+      <button type="button" class="hero-stat" data-stat-key="steps">
+        <span class="hero-stat-num" data-counter-to="6">0</span>
+        <span class="hero-stat-lbl">Pipeline Steps</span>
+        <span class="hero-stat-cue">↗</span>
+      </button>
+    </div>
+
+    <!-- Tech stack pills — 9 SOTA models, hand-glued into one pipeline.
+         Each pill is clickable: opens a popover listing the model(s) with
+         links to the canonical paper (arXiv / journal) and the reference
+         GitHub repo.  Multi-model pills (CAPTION / STYLIZE / LIFT TO 3D)
+         show one row per model so users can pick which to read. -->
+    <div class="hero-stack reveal" style="--d:320ms">
+      <button type="button" class="stack-pill" data-papers='[{"name":"BLIP-Large","paper":"https://arxiv.org/abs/2201.12086","github":"https://github.com/salesforce/BLIP"},{"name":"Claude Sonnet 4.5","paper":"https://www.anthropic.com/news/claude-sonnet-4-5","github":""}]'><b>Caption</b>BLIP-Large · Claude Sonnet 4.5 vision</button>
+      <button type="button" class="stack-pill" data-papers='[{"name":"Depth Anything V2","paper":"https://arxiv.org/abs/2406.09414","github":"https://github.com/DepthAnything/Depth-Anything-V2"}]'><b>Depth</b>Depth Anything V2 (Large)</button>
+      <button type="button" class="stack-pill" data-papers='[{"name":"Realistic Vision V5.1","paper":"https://huggingface.co/SG161222/Realistic_Vision_V5.1_noVAE","github":""},{"name":"ControlNet","paper":"https://arxiv.org/abs/2302.05543","github":"https://github.com/lllyasviel/ControlNet"}]'><b>Stylize</b>Realistic Vision V5.1 + ControlNet (Depth × Canny)</button>
+      <button type="button" class="stack-pill" data-papers='[{"name":"SAM 2","paper":"https://arxiv.org/abs/2408.00714","github":"https://github.com/facebookresearch/sam2"}]'><b>Segment</b>SAM 2 (Hiera-Large)</button>
+      <button type="button" class="stack-pill" data-papers='[{"name":"CLIP","paper":"https://arxiv.org/abs/2103.00020","github":"https://github.com/openai/CLIP"}]'><b>Classify</b>CLIP ViT-B/32</button>
+      <button type="button" class="stack-pill" data-papers='[{"name":"TripoSR","paper":"https://arxiv.org/abs/2403.02151","github":"https://github.com/VAST-AI-Research/TripoSR"},{"name":"InstantMesh","paper":"https://arxiv.org/abs/2404.07191","github":"https://github.com/TencentARC/InstantMesh"}]'><b>Lift to 3D</b>TripoSR · InstantMesh</button>
+      <button type="button" class="stack-pill" data-papers='[{"name":"Marching Cubes (Lorensen & Cline 1987)","paper":"https://dl.acm.org/doi/10.1145/37402.37422","github":"https://github.com/scikit-image/scikit-image"}]'><b>Mesh</b>Marching Cubes (scikit-image)</button>
+      <button type="button" class="stack-pill" data-papers='[{"name":"U²-Net","paper":"https://arxiv.org/abs/2005.09007","github":"https://github.com/xuebinqin/U-2-Net"},{"name":"rembg (wrapper)","paper":"","github":"https://github.com/danielgatis/rembg"}]'><b>Cutout</b>rembg / U²-Net</button>
+      <button type="button" class="stack-pill" data-papers='[{"name":"LaMa (Big-LaMa)","paper":"https://arxiv.org/abs/2109.07161","github":"https://github.com/advimman/lama"}]'><b>Inpaint</b>LaMa (Big-LaMa)</button>
+    </div>
+
+    <!-- Pipeline flow diagram -->
+    <div class="hero-pipeline reveal" style="--d:400ms" aria-hidden="true">
+      <div class="pl-step"><span class="pl-num">1</span><span class="pl-lbl">Photo</span></div>
+      <span class="pl-arrow">→</span>
+      <div class="pl-step"><span class="pl-num">2</span><span class="pl-lbl">Depth</span></div>
+      <span class="pl-arrow">→</span>
+      <div class="pl-step"><span class="pl-num">3</span><span class="pl-lbl">Stylize</span></div>
+      <span class="pl-arrow">→</span>
+      <div class="pl-step"><span class="pl-num">4</span><span class="pl-lbl">Click</span></div>
+      <span class="pl-arrow">→</span>
+      <div class="pl-step pl-final"><span class="pl-num">5</span><span class="pl-lbl">Rotate / Erase / Replace</span></div>
+    </div>
+
+    <!-- Example input scenes the system handles -->
+    <div class="hero-examples reveal" style="--d:480ms">
+      <div class="hero-examples-label">Example scenes the system handles</div>
+      <div class="hero-examples-strip">
+        <img src="/static/hero/kitchen_forest_green.webp" alt="kitchen">
+        <img src="/static/hero/living_room_beige.webp" alt="living room">
+        <img src="/static/hero/bedroom_attic_sage.webp" alt="attic bedroom">
+        <img src="/static/hero/living_room_luxury_tv.jpg" alt="modern living room">
+        <img src="/static/hero/bedroom_floral_wallpaper.jpg" alt="bedroom">
+      </div>
+    </div>
+
+    <div class="hero-cta reveal" style="--d:560ms">
+      <a class="hero-btn-primary" href="#try">Try it now ↓</a>
+      <span class="hero-cta-hint">Scroll down or pick a photo to start</span>
+    </div>
+  </div>
+</section>
+
+<a id="try"></a>
+
+<!-- ── Step indicator: dots + connecting line ─────────────────────────── -->
+<nav id="stepper" aria-label="Progress">
+  <ol>
+    <li class="step active" data-step="1"><span class="dot">1</span><span class="lbl">Upload</span></li>
+    <li class="step"        data-step="2"><span class="dot">2</span><span class="lbl">Depth</span></li>
+    <li class="step"        data-step="3"><span class="dot">3</span><span class="lbl">Style</span></li>
+    <li class="step"        data-step="4"><span class="dot">4</span><span class="lbl">Generate</span></li>
+    <li class="step"        data-step="5"><span class="dot">5</span><span class="lbl">Confirm</span></li>
+    <li class="step"        data-step="6"><span class="dot">6</span><span class="lbl">Interact</span></li>
+  </ol>
+</nav>
+
+<main>
+
+<!-- ── Step 1: Upload ─────────────────────────────────────────────────── -->
+<section class="wizard-step" data-step="1">
+  <div class="step-header">
+    <h2>Upload your photo</h2>
+    <p>Drop a photo or click to choose. Indoor scenes work best.</p>
+  </div>
+  <input type="file" id="file-input" accept="image/*"
+         style="position:absolute;width:0;height:0;opacity:0;pointer-events:none">
+  <label for="file-input" id="upload-drop">
+    <button type="button" id="upload-btn">Choose image</button>
+    <span class="hint">— or drop here</span>
+  </label>
+  <img id="upload-preview" class="hidden preview" alt="">
+  <div class="step-nav">
+    <button class="ghost hidden" id="reupload-btn" type="button">↺ Choose a different photo</button>
+    <button class="primary" id="goto-2" disabled>Continue →</button>
+  </div>
+</section>
+
+<!-- ── Step 2: Depth ──────────────────────────────────────────────────── -->
+<section class="wizard-step hidden" data-step="2">
+  <div class="step-header">
+    <h2>Depth map</h2>
+    <p>Generated by Depth Anything V2. Used as ControlNet condition for the next step.</p>
+  </div>
+  <div class="dual-pane">
+    <div><h4>Photo</h4><img id="depth-photo" alt=""></div>
+    <div><h4>Depth</h4><img id="depth-img" alt=""></div>
+  </div>
+
+  <!-- Optional VFX export: 16-bit grayscale PNG, Nuke/AE/Blender-ready.
+       Hidden until Step 2 finishes.  Single button — keep it clean. -->
+  <div id="depth-download-row" class="depth-download-row hidden">
+    <button class="depth-dl-btn" id="dl-depth-vfx"
+            title="Export the depth map as a 16-bit grayscale PNG — usable directly as a Z-pass in Nuke, After Effects, Blender, or DaVinci Resolve Fusion. Bright = near, dark = far.">
+      <span class="dl-icon">⬇</span>
+      <span class="dl-text">
+        <span class="dl-fmt">Export as VFX Z-pass</span>
+        <span class="dl-desc">16-bit grayscale PNG · Nuke / AE / Blender / Resolve</span>
+      </span>
+    </button>
+  </div>
+  <!-- Auto-detected scene caption — editable so user can correct/refine.
+       This text is prepended to every style prompt in Step 4 so the
+       diffusion model knows what scene type it's restyling. -->
+  <div class="caption-row">
+    <label for="scene-caption">📝 Scene description (auto-detected, editable)</label>
+    <div class="caption-input-row">
+      <textarea id="scene-caption" rows="2"
+                placeholder="e.g. a kitchen counter with sink and cabinets"
+                autocomplete="off"></textarea>
+      <button class="ghost" id="enhance-caption-btn"
+              title="Replace BLIP's terse caption with a richer Claude-vision description (structure, layout, materials — colour-neutral so the style prompt can fully repaint).">
+        ✨ Enhance with Claude
+      </button>
+    </div>
+    <span class="hint" id="caption-hint">Drop in any details that BLIP missed — they help the model render the right kind of room. Click ✨ for a richer Claude-vision rewrite.</span>
+  </div>
+  <div class="step-nav">
+    <button class="ghost back-btn" data-target="1">← Back</button>
+    <button class="primary" id="goto-3">Pick style →</button>
+  </div>
+</section>
+
+<!-- ── Step 3: Style picker (multi-select up to 3) ────────────────────── -->
+<section class="wizard-step hidden" data-step="3">
+  <div class="step-header">
+    <h2>Pick up to 3 styles</h2>
+    <p>Click cards to select. Each style will be rendered separately in the next step so you can compare and pick the best one.</p>
+  </div>
+  <div class="row">
+    <span id="style-counter" class="hint"><strong>0</strong> / 3 selected</span>
+  </div>
+  <div id="style-gallery"></div>
+  <div class="step-nav">
+    <button class="ghost back-btn" data-target="2">← Back</button>
+    <button class="primary" id="goto-4" disabled>Generate →</button>
+  </div>
+</section>
+
+<!-- ── Step 4: Stylize (renders all selected styles sequentially) ─────── -->
+<section class="wizard-step hidden" data-step="4">
+  <div class="step-header">
+    <h2>Generate</h2>
+    <p id="stylize-status">Adjust knobs, then press <strong>Render</strong> to render <strong id="active-style-label">—</strong>.</p>
+  </div>
+  <div class="dual-pane">
+    <div><h4>Original</h4><img id="stylize-photo" alt=""></div>
+    <div><h4>Stylized</h4>
+      <img id="stylize-out" class="hidden" alt="">
+      <div id="stylize-pending" class="placeholder">Not yet rendered.</div>
+    </div>
+  </div>
+  <!-- Multi-style results grid (filled by JS once user has > 1 selection) -->
+  <div id="multi-results" class="multi-grid hidden"></div>
+  <div class="form-grid">
+    <div class="field">
+      <label>Restyle intensity</label>
+      <div class="intensity-presets">
+        <button type="button" class="preset-chip" data-strength="0.58">Subtle</button>
+        <button type="button" class="preset-chip" data-strength="0.70">Balanced</button>
+        <button type="button" class="preset-chip active" data-strength="0.75">Bold</button>
+      </div>
+      <div class="slider-row">
+        <input type="range" id="structure-strength" min="0.40" max="0.82" step="0.02" value="0.75">
+        <span class="readout" id="strength-readout">0.75</span>
+      </div>
+      <span class="hint" id="strength-hint">Balanced — visible style change while keeping structure (recommended)</span>
+    </div>
+    <div class="field">
+      <label class="check"><input type="checkbox" id="use-canny">
+        Lock edges (Canny ControlNet)</label>
+      <span class="hint">Off = stronger restyle (recommended). On = preserves edges but flattens differences between styles.</span>
+    </div>
+    <div class="field">
+      <label>Preview resolution</label>
+      <select id="upscale-factor">
+        <option value="1" selected>1× (768px) — fast preview</option>
+        <option value="2">2× (1536px) — slow but final</option>
+        <option value="4">4× (3072px ≈ 3k)</option>
+      </select>
+      <span class="hint">After you pick a style, it auto-renders at 1536&#x202F;px before the click step.</span>
+    </div>
+  </div>
+  <div class="step-nav">
+    <button class="ghost back-btn" data-target="3">← Back</button>
+    <div class="step-nav-right">
+      <button class="ghost" id="run-stylize" title="Re-render all selected styles with the current intensity / canny / resolution settings">↻ Re-render all</button>
+      <button class="primary" id="goto-5" disabled>Continue →</button>
+    </div>
+  </div>
+</section>
+
+<!-- ── Step 5: Confirm — pick one of the rendered versions ────────────── -->
+<section class="wizard-step hidden" data-step="5">
+  <div class="step-header">
+    <h2>Pick the version to use</h2>
+    <p>Click a thumbnail below to select. That image becomes the working scene for click + interact.</p>
+  </div>
+  <div id="confirm-grid" class="multi-grid"></div>
+  <img id="confirm-img" class="confirm-img hidden" alt="">
+  <div class="step-nav">
+    <button class="ghost back-btn" data-target="3">↺ Try other styles</button>
+    <button class="primary" id="goto-6" disabled>Use this →</button>
+  </div>
+</section>
+
+<!-- ── Step 6: Click + interact ───────────────────────────────────────── -->
+<section class="wizard-step hidden" data-step="6">
+  <div class="step-header">
+    <h2>Click an object</h2>
+    <p>Pick what to do with the next click — lift to 3D, erase + auto-fill, or replace via prompt.</p>
+  </div>
+
+  <!-- Undo / Back row — Undo pops the last erase/replace/use_stylized
+       and restores the previous working scene; Back returns to Step 5
+       (Confirm) so the user can pick a different stylized version. -->
+  <div class="step6-nav">
+    <button type="button" class="ghost back-btn" data-target="5">← Back to Confirm</button>
+    <button type="button" class="ghost" id="undo-btn" disabled
+            title="Undo the last erase / replace / restyle">↶ Undo</button>
+    <span class="hint" id="undo-hint">No edits to undo yet.</span>
+  </div>
+
+  <div class="action-tabs">
+    <label class="tab"><input type="radio" name="action-mode" value="rotate" checked>
+      <span>3D rotate</span></label>
+    <label class="tab"><input type="radio" name="action-mode" value="erase">
+      <span>Erase</span></label>
+    <label class="tab"><input type="radio" name="action-mode" value="replace">
+      <span>Replace</span></label>
+  </div>
+
+  <!-- Replace mode panel — three-step flow that previously had no explicit
+       Generate button (replace fired automatically on object-click which
+       confused users).  Now: type prompt → click object → press Generate. -->
+  <div class="hidden" id="replace-row">
+    <div class="replace-flow-hint">
+      <span class="step-pip"><b>1</b> Type what to put there</span>
+      <span class="step-pip"><b>2</b> Click the object on the image</span>
+      <span class="step-pip"><b>3</b> Press Generate</span>
+    </div>
+    <div class="replace-inputs">
+      <input type="text" id="replace-prompt"
+             placeholder="What to put in the masked region — e.g. a folded grey blanket"
+             autocomplete="off"
+             spellcheck="false"
+             list="replace-suggestions">
+      <datalist id="replace-suggestions">
+        <option value="a folded grey blanket"></option>
+        <option value="a soft cushion"></option>
+        <option value="a ceramic vase with flowers"></option>
+        <option value="a stack of leather-bound books"></option>
+        <option value="a brass desk lamp"></option>
+      </datalist>
+      <input type="text" id="replace-style-hint"
+             placeholder="Style hint (optional)"
+             autocomplete="off"
+             spellcheck="false">
+      <button type="button" id="replace-generate-btn" class="primary"
+              title="Generate the replacement using SD inpaint with your prompt">
+        ✨ Generate
+      </button>
+    </div>
+    <div class="replace-status hint" id="replace-status-hint">
+      Type a prompt above, click the object on the image to mark it, then press <strong>Generate</strong>.
+    </div>
+  </div>
+
+  <div id="layout">
+    <section class="pane" id="src-pane">
+      <header class="pane-header">
+        <span>Source — click an object</span>
+      </header>
+      <div id="src-stage">
+        <canvas id="src-canvas"></canvas>
+        <canvas id="overlay-canvas"></canvas>
+        <!-- Brush cursor — visible whenever shift/cmd is held over canvas.
+             Position + size are set by JS; CSS gives the look. -->
+        <div id="brush-cursor" class="hidden" data-mode="add"></div>
+      </div>
+      <div class="multiselect-hint hint">
+        <kbd>click</kbd> select object &nbsp;·&nbsp;
+        <kbd>⇧ shift</kbd>+click <strong>add point</strong> · <kbd>⇧</kbd>+drag <strong>brush add</strong> &nbsp;·&nbsp;
+        <kbd>⌘ cmd</kbd>+click <strong>sub point</strong> · <kbd>⌘</kbd>+drag <strong>brush erase</strong>
+      </div>
+      <div class="brush-size-row">
+        <label for="brush-size">Brush</label>
+        <input type="range" id="brush-size" min="8" max="120" step="2" value="36">
+        <span class="readout" id="brush-size-val">36 px</span>
+      </div>
+
+      <!-- Pre-lift preview — shows the isolated, padded, square crop that
+           will be fed into TripoSR / InstantMesh.  Updates client-side
+           whenever the mask changes (SAM segment OR brush paint).  Lets
+           the user catch mask-boundary issues, over-tight crops, and
+           background-bleed BEFORE committing to a 50s lift run. -->
+      <div class="lift-preview hidden" id="lift-preview">
+        <div class="lift-preview-header">
+          <span class="lift-preview-title">Preview — what the lift will see</span>
+          <span class="lift-preview-meta" id="lift-preview-meta"></span>
+        </div>
+        <canvas id="lift-preview-canvas" width="200" height="200"></canvas>
+      </div>
+      <div id="src-controls">
+        <div class="row">
+          <label>Quality</label>
+          <select id="quality-select">
+            <option value="best-quality">Best Quality — InstantMesh (~60 s, multi-view diffusion) ★★</option>
+            <option value="max" selected>Max — TripoSR (~5 s, single-view triplane) ★</option>
+            <option value="fast">Preview (≤3 s) — flat sheet, mask check only</option>
+          </select>
+          <label class="check"><input type="checkbox" id="flat-toggle"> Flat panel</label>
+        </div>
+        <div class="row gran-row hidden" id="gran-row">
+          <span class="gran-anchor">part</span>
+          <input type="range" id="gran-slider" min="0" max="10" step="1" value="0">
+          <span class="gran-anchor">scene</span>
+          <span class="readout" id="gran-readout">g=0.0</span>
+          <button class="primary" id="gran-confirm">Use this mask →</button>
+        </div>
+        <div class="banner hidden" id="classify-banner">
+          <strong id="classify-label">—</strong>
+          <span id="classify-cat" class="hint"></span>
+          <button type="button" id="classify-edit-btn" class="ghost classify-edit-btn"
+                  title="Override the auto-classification">✎ change</button>
+          <span id="classify-note" class="hint"></span>
+          <!-- Hidden by default; revealed when the user clicks ✎ change.
+               Populated by app.js from the /api/classify response. -->
+          <div id="classify-override" class="classify-override hidden">
+            <!-- Free-text label: lets user type the specific object name
+                 ("台灯灯罩", "chair backrest", "embroidered pillow",
+                 etc.) instead of just picking a broad category.  This
+                 string is passed to InstantMesh / TripoSR as the lift
+                 caption so the 3D backend gets a more accurate semantic
+                 hint than the whole-scene caption would give. -->
+            <label for="classify-override-label" class="hint">Specific object (optional, more accurate than category):</label>
+            <input type="text" id="classify-override-label"
+                   class="classify-override-input"
+                   placeholder="e.g. 台灯灯罩, chair backrest, embroidered pillow"
+                   autocomplete="off"
+                   spellcheck="false">
+            <label for="classify-override-select" class="hint" style="margin-top:8px">Routing category (decides flat vs 3D, quality, ETA):</label>
+            <select id="classify-override-select"></select>
+            <div class="classify-override-actions">
+              <button type="button" id="classify-override-cancel" class="ghost">Cancel</button>
+              <button type="button" id="classify-override-apply" class="primary">Apply</button>
+            </div>
+          </div>
+        </div>
+        <div id="status-bar" class="hint">Click an object on the image.</div>
+      </div>
+    </section>
+
+    <section class="pane" id="viewer-pane">
+      <header class="pane-header">
+        <span>Result</span>
+        <button id="reset-cam">Reset view</button>
+        <button class="primary" id="commit-btn" disabled>Commit → bake back</button>
+      </header>
+      <div id="viewer-stage">
+        <canvas id="viewer-canvas"></canvas>
+        <img id="erase-result" class="hidden" alt="">
+        <div id="viewer-placeholder">Click an object to begin.</div>
+      </div>
+      <div id="viewer-stats" class="hint"></div>
+
+      <!-- Manual mesh stretch — compensate for perspective foreshortening
+           that single-view TripoSR/InstantMesh can't recover.  Lets the
+           user squash/extrude along X/Y/Z if the lift came out the wrong
+           proportions (e.g. a curtain viewed from below comes out short).
+           Hidden until a splat is loaded.  See viewer.js setMeshScale. -->
+      <div id="stretch-row" class="stretch-row hidden">
+        <div class="stretch-row-header">
+          <span class="stretch-title">Stretch</span>
+          <button type="button" id="stretch-reset" class="ghost"
+                  title="Reset all axes to 1.0×">↻ Reset</button>
+        </div>
+        <div class="stretch-grid">
+          <label class="stretch-axis">
+            <span class="stretch-axis-name">X</span>
+            <input type="range" id="stretch-x" min="0.5" max="2.0" step="0.05" value="1.0">
+            <span class="stretch-axis-val" id="stretch-x-val">1.00×</span>
+          </label>
+          <label class="stretch-axis">
+            <span class="stretch-axis-name">Y</span>
+            <input type="range" id="stretch-y" min="0.5" max="2.0" step="0.05" value="1.0">
+            <span class="stretch-axis-val" id="stretch-y-val">1.00×</span>
+          </label>
+          <label class="stretch-axis">
+            <span class="stretch-axis-name">Z</span>
+            <input type="range" id="stretch-z" min="0.5" max="2.0" step="0.05" value="1.0">
+            <span class="stretch-axis-val" id="stretch-z-val">1.00×</span>
+          </label>
+        </div>
+        <div class="hint stretch-help">Drag to fix perspective foreshortening — e.g. tilted curtain comes out short, push Y up.</div>
+      </div>
+      <!-- Multi-view debug grid: TripoSR's native triplane renders from
+           N spherical viewpoints, populated by app.js after a successful
+           lift.  Hidden when empty so the viewer pane stays clean for
+           Erase / Replace results. -->
+      <div id="triposr-views" class="hidden">
+        <div class="hint" style="margin:6px 0 4px">
+          TripoSR multi-view debug renders — model's native output, before mesh / splat conversion.
+          If these look like the source object, the model worked; if they look gray and shapeless,
+          the model itself produced nothing usable for this input.
+        </div>
+        <div id="triposr-views-grid" class="triposr-views-grid"></div>
+      </div>
+    </section>
+  </div>
+</section>
+
+</main>
+
+<!-- ── Composite popover ──────────────────────────────────────────────── -->
+<section id="composite-pane" class="hidden">
+  <header class="pane-header">
+    <span>Composite — rotated object placed back in scene</span>
+    <button id="download-btn">Download</button>
+    <button class="ghost" id="close-composite">×</button>
+  </header>
+  <img id="composite-img" alt="">
+</section>
+
+<footer>
+  <span>Inspired by Adobe Project Turn Style + iPhone Clean Up</span>
+</footer>
+
+<script src="https://unpkg.com/three@0.147.0/build/three.min.js"></script>
+<script src="https://unpkg.com/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="/static/viewer.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

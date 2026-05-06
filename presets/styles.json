@@ -1,0 +1,547 @@
+{
+  "version": 4,
+  "controlnet_default_scale": 1.4,
+  "guidance_scale": 7.5,
+  "num_inference_steps": 18,
+  "_strength_notes": "recommended_strength is per-style img2img denoise %. Mood styles use 0.42 + CN 1.5 to keep furniture intact and only relight. Interior styles 0.65-0.72 (must remain a real room). Cinematic 0.74-0.80. ArchViz 0.65-0.85. Photography 0.60-0.65. Illustration 0.74-0.85. Subtle/Balanced/Bold offset by -0.10/0/+0.05.",
+  "_change_log_v4": "v4.17: REMOVED 3 cinematic styles after pragmatic deadline triage — blade_runner, space_station, steampunk_workshop. Common pattern: all three are SD-1.5 named-pop-culture-IP recall cases (named films/franchises with limited training-set samples for INTERIOR contexts). After 5+ iterations including v4.13 baseline revert, v4.14 caption sanitiser, v4.15 weighted accents, v4.16 photorealistic camera anchors, output never converged on stable IP-faithful renders — caption 'paneled walls' and SD-1.5's residential-interior prior consistently overpowered named-IP cluster recall. cyberpunk/neon work is still represented by cyberpunk_neon, vaporwave, and drive_neon (which DO produce stable outputs because their visual language is defined by colour palette + lighting alone, not specific film franchise iconography). Honest engineering: deleting unstable presets is better than shipping inconsistent ones. Documented in paper §5.6 named-IP-recall threshold finding. Style count: 54 → 51. v4.16: space_station — v4.15 fixed the wall colour but produced a cartoonish 'IKEA kids' room' look (saturated primary-blue couch, blue-scribble artworks, glossy white plastic, no tech detail). v4.15's ((blue and white)) lead anchor pushed CLIP toward children's-room cluster instead of hard-sci-fi. v4.16 leads with ((photorealistic cinematic still from The Expanse)) + ((real spacecraft interior, not a model)) to anchor the realism cluster first; relegates blue from 'main colour' to ((cyan accent lighting reflecting off matte panels)); replaces 'glossy plastic' with 'off-white anodised aluminium with rivet seams'; injects technical content (banks of monitors with telemetry, cable conduits, ducting, pressure valves) so the camera anchors fall on hardware not decoration; appends camera/film grain anchors (Arri Alexa 65mm, anamorphic lens flare, film grain) so the model treats this as a frame from a movie not a render. Negatives now ban 'cartoon, IKEA showroom, primary blue, kids room, abstract painting, blue scribble, framed artwork on wall'. v4.15: After v4.14 caption sanitiser, walls were no longer wood — but generic. space_station: front-loaded ((blue and white spacecraft interior)) + ((glossy white plastic wall panels)) + ((cyan blue accent stripes)) to lock the iconic ISS colour scheme; banned 'yellow wall', 'multi-coloured cushions', 'cosy domestic living room' in negative. steampunk_workshop: front-loaded ((brass pipes and copper steam valves covering the walls)) + ((exposed clockwork gears)) + ((riveted brass plates)) so the iconic mechanical hardware actually appears on the walls, not just in the room. v4.14: ROOT CAUSE FIX — caption material/colour/lighting bleed. After v4.13 revert restored the cinematic prompts, walls still came back beige/cream/yellow because the BLIP/Claude scene caption is concatenated BEFORE the style prompt: final_prompt = '{caption}, {style}'. Caption strings like 'paneled walls', 'wooden coffee table', 'fabric sofa', 'natural lighting from floor-to-ceiling windows' encode early in CLIP and at the geometrically locked positions ControlNet enforces, overriding the style prompt's intended materials. Added pipeline.stylize._sanitise_caption(): regex-based stripping of material adjectives (wood/leather/marble/brass/etc.), colour-of-noun adjectives (white/beige/blue/etc.), and lighting-tone modifiers (natural/warm/cool light{ing}). Caption keeps scene-anchoring role (room type, objects, layout) but loses appearance claims so style prompt has full freedom. Also strengthened space_station and steampunk_workshop negative prompts with explicit wall-material bans (wood paneling / beige walls / woven bamboo wall / smooth painted wall) as defense in depth. Lesson for paper §5.6: a downstream sanitiser is more reliable than asking BLIP/Claude/users to write 'style-neutral' captions — material words appear naturally in any honest scene description and there's no clean upstream contract."  ,
+  "_change_log_v4_13": "v4.13: REVERTED space_station, steampunk_workshop, the_shining to v3 baseline. Empirical evidence: my v4.12 'enhancement' (((weighted)) emphasis + named-IP references) reduced rather than improved output quality on these three styles. Same pattern as v4.4 illustration revert — over-engineering compresses SD-1.5's implicit named-cluster recall by burying it under explicit instruction tokens. Lesson written into paper §5.6: prompt-weighting is not universally beneficial; weights compete with implicit cluster recall and can cancel net signal.",
+  "categories": {
+    "interior": {
+      "label": "Interior Design",
+      "blurb": "Real renovation references — could plausibly redecorate your home in this style."
+    },
+    "cinematic": {
+      "label": "Cinematic",
+      "blurb": "Film, video-game, and themed atmospheres — strong mood, dramatic lighting."
+    },
+    "archviz": {
+      "label": "3D Render",
+      "blurb": "Photoreal architectural visualization — V-Ray clinical, Lumion cinematic, Octane hyperdetailed."
+    },
+    "photography": {
+      "label": "Photography",
+      "blurb": "Distinct photography genre looks — editorial, real estate, architectural, studio."
+    },
+    "mood": {
+      "label": "Mood & Lighting",
+      "blurb": "Same furniture, different atmosphere. Low-strength relighting that preserves the room layout."
+    },
+    "illustration": {
+      "label": "Hand-drawn",
+      "blurb": "Non-photoreal art — illustration, painting, printmaking, comic styles."
+    }
+  },
+  "styles": [
+    {
+      "_section": "── Interior Design ───────────────────────────────────"
+    },
+    {
+      "id": "scandinavian",
+      "name": "Scandinavian",
+      "category": "interior",
+      "prompt": "modern Scandinavian Nordic interior, blonde pale ash and birch wood floor, pure matte white walls, mid-century Hans Wegner Wishbone chair, sheepskin throw on a Danish modern sofa, woven jute rug, ceramic vase with eucalyptus branches, soft cool diffused North-facing daylight from a tall window, hygge atmosphere of warmth in a minimalist setting, IKEA Stockholm meets Wegner masterpiece, muted greige and warm white palette, soft chalky textures, no clutter",
+      "negative_prompt": "ornate baroque, dark gothic, deep saturated colors, cluttered ornament, fluorescent neon, scifi, golden ornament, marble, brass",
+      "controlnet_scale": 1.2,
+      "recommended_strength": 0.72
+    },
+    {
+      "id": "japandi",
+      "name": "Japandi",
+      "category": "interior",
+      "prompt": "Japandi interior design, Japanese and Scandinavian fusion, warm minimalism, oak and ash wood furniture with simple silhouettes, paper lantern pendant lights, low platform bed and floor cushions, cream and warm grey palette, soft linen and washed cotton textiles, ikebana single-branch arrangement, hand-thrown ceramic tea bowl, calm meditative atmosphere, soft diffused daylight from sliding shoji-style doors, photorealistic interior design photography",
+      "negative_prompt": "ornate baroque, gothic, neon scifi, cluttered, garish colors, plastic IKEA flat-pack, bohemian eclectic mix",
+      "controlnet_scale": 1.2,
+      "recommended_strength": 0.7
+    },
+    {
+      "id": "mid_century_modern",
+      "name": "Mid-Century Modern",
+      "category": "interior",
+      "prompt": "Mid-century modern interior, 1960s American Eames-era design, walnut credenza with hairpin legs, organic geometric atomic-age patterns, mustard yellow and burnt orange accents, iconic Eames lounge chair and ottoman, Sputnik chandelier, Saarinen tulip table, teak veneer surfaces, retro avocado green and chocolate brown palette, warm tungsten ambient lighting, abstract starburst clock, Mad Men aesthetic, photorealistic vintage 1960s interior photography",
+      "negative_prompt": "modern minimalism, scifi neon, IKEA flat-pack, baroque ornate, scandinavian white, dark gothic",
+      "controlnet_scale": 1.2,
+      "recommended_strength": 0.72
+    },
+    {
+      "id": "industrial_loft",
+      "name": "Industrial Loft",
+      "category": "interior",
+      "prompt": "Brooklyn industrial loft conversion interior, exposed weathered red brick wall with mortar texture, vintage Edison filament bulbs in matte black metal cage pendants, raw black structural steel I-beams, polished grey poured concrete floor with subtle cracks, towering steel-framed factory windows with thin black mullions, reclaimed barn-wood live-edge dining table, distressed leather chesterfield, pipe-leg furniture, exposed HVAC ducting, urban warehouse atmosphere",
+      "negative_prompt": "ornate baroque, traditional French, pastel suburban, scifi, fluorescent, anime cartoon, fairy tale, IKEA flat-pack",
+      "controlnet_scale": 1.2,
+      "recommended_strength": 0.72
+    },
+    {
+      "id": "modern_luxury",
+      "name": "Modern Luxury",
+      "category": "interior",
+      "prompt": "ultra-luxury contemporary penthouse interior, white Calacatta marble feature wall with bold grey veining, brushed champagne gold brass accents, designer Italian sculptural pendant chandelier, plush off-white cashmere bouclé sofa, smoked oak herringbone parquet floor, low-profile minimalist sectional, Restoration Hardware meets Roche Bobois aesthetic, floor-to-ceiling glass overlooking a city skyline, warm under-cabinet LED ambient lighting, no visible clutter, pristine spotless surfaces, magazine spread quality",
+      "negative_prompt": "rustic farmhouse, dirty distressed, low-budget IKEA, ornate baroque, gothic, neon scifi, anime, cluttered, vintage retro",
+      "controlnet_scale": 1.2,
+      "recommended_strength": 0.7
+    },
+    {
+      "id": "french_haussmann",
+      "name": "French Haussmann",
+      "category": "interior",
+      "prompt": "19th-century French Haussmann apartment interior, intricate herringbone parquet floor in honey-toned oak, white ornate plaster ceiling moldings with rosettes and corniches, gilded ormolu brass details, marble fireplace with elaborate carved mantel, tall French double doors with brass handles, soft toile de Jouy wallpaper, soft diffused Parisian afternoon daylight, antique crystal chandelier, Louis XVI furniture, Aubusson area rug, oil paintings in gold frames",
+      "negative_prompt": "modern minimalism, scifi, asian, IKEA flat-pack, plywood, plastic, fluorescent, neon, cyberpunk, industrial loft",
+      "controlnet_scale": 1.2,
+      "recommended_strength": 0.72
+    },
+    {
+      "id": "brutalist_concrete",
+      "name": "Brutalist Concrete",
+      "category": "interior",
+      "prompt": "Tadao Ando brutalist concrete interior, raw board-formed cast concrete walls with visible plank-shutter timber grain and tie-rod holes, monumental cathedral-like geometric proportions, soft directional daylight cutting across the floor, monolithic minimalist forms, smooth grey polished concrete floor, no decoration, philosophical Zen monastic emptiness, Le Corbusier meets Japanese minimalism, cool grey palette, harsh chiaroscuro, deep architectural shadow",
+      "negative_prompt": "ornate decoration, warm wood paneling, friendly suburban, pastel cheerful, baroque ornament, anime cartoon, neon, cluttered furniture",
+      "controlnet_scale": 1.2,
+      "recommended_strength": 0.72
+    },
+    {
+      "id": "bohemian_eclectic",
+      "name": "Bohemian Eclectic",
+      "category": "interior",
+      "prompt": "Bohemian eclectic interior, layered Persian and Moroccan rugs piled on the floor, intricate macramé wall hangings, hanging rattan pendant lights, vintage brass mirrors, leather pouf, abundant trailing pothos and monstera plants in terracotta pots, mismatched patterned cushions in spice tones, low velvet daybed, antique wooden trunk as coffee table, woven baskets, world-traveler aesthetic, warm sunset light streaming in, photorealistic interior photography",
+      "negative_prompt": "modern minimalism, sterile clean, scifi, IKEA flat, monochrome, scandinavian white walls, brutalist, plain",
+      "controlnet_scale": 1.2,
+      "recommended_strength": 0.72
+    },
+    {
+      "id": "coastal_mediterranean",
+      "name": "Coastal Mediterranean",
+      "category": "interior",
+      "prompt": "Mediterranean coastal villa interior, whitewashed plaster walls with rough hand-troweled texture, exposed dark wooden ceiling beams, dark wrought-iron pendant lighting, terracotta tile floor, blue-and-white striped textiles, vintage glazed ceramic urn, woven seagrass rugs, rattan armchairs, sun-bleached linen drapes billowing softly, olive tree in clay pot by the window, bright sun-drenched atmosphere, Greek-island taverna palette, Santorini and Mallorca aesthetic, photorealistic interior",
+      "negative_prompt": "scifi neon, gothic dark, baroque gilded, industrial brutalism, IKEA flat-pack modern, cluttered cyberpunk",
+      "controlnet_scale": 1.2,
+      "recommended_strength": 0.72
+    },
+    {
+      "id": "art_deco",
+      "name": "Art Deco",
+      "category": "interior",
+      "prompt": "Art Deco interior, Great Gatsby 1920s Manhattan glamour, gold-and-black geometric chevron patterns, polished marble floors with brass inlay, mirrored surfaces and crystal chandelier, deep velvet emerald and burgundy upholstery, fluted column details, sunburst motifs, lacquered ebony cabinet, scalloped fan-shaped headboard, opulent maximalist composition, theatrical golden lighting, photorealistic, 1920s Manhattan luxury hotel quality",
+      "negative_prompt": "rustic farmhouse, scandinavian minimal, brutalist raw, plain IKEA, scifi neon, cyberpunk, cluttered casual, dingy",
+      "controlnet_scale": 1.3,
+      "recommended_strength": 0.74
+    },
+    {
+      "id": "tropical_resort",
+      "name": "Tropical Resort",
+      "category": "interior",
+      "prompt": "tropical resort villa interior, Aman Bali luxury hotel aesthetic, dark teak wood beams and furniture, white linen draped four-poster bed, woven rattan ceiling fan, palm leaf wallpaper accents, terracotta tile floor with tropical area rug, indoor jungle plants like birds of paradise and monstera, sheer mosquito net curtains, brass tribal artifacts, warm ambient incandescent lighting, equatorial sunset glow filtering through louvre shutters, photorealistic luxury hospitality photography",
+      "negative_prompt": "scifi cyberpunk, scandinavian cool, gothic dark, industrial concrete, IKEA flat, neon, plastic",
+      "controlnet_scale": 1.2,
+      "recommended_strength": 0.72
+    },
+    {
+      "id": "wabi_sabi",
+      "name": "Wabi-Sabi",
+      "category": "interior",
+      "prompt": "wabi-sabi interior, Japanese aesthetic celebrating imperfection and natural materials, hand-thrown ceramic vessels with kintsugi gold-repaired cracks, raw unfinished wood furniture with visible grain and knots, exposed rammed-earth wall, hemp and washed linen textiles in muted earth tones, single ikebana branch in iron vase, tatami mat floor, soft diffused window light, weathered patina surfaces, contemplative monastic atmosphere, photorealistic Kinfolk magazine aesthetic, Axel Vervoordt quality",
+      "negative_prompt": "ornate baroque, neon scifi, garish color, plastic shiny, IKEA flat-pack, cluttered maximalist, brutalist cold",
+      "controlnet_scale": 1.2,
+      "recommended_strength": 0.7
+    },
+    {
+      "_section": "── Cinematic ─────────────────────────────────────────"
+    },
+    {
+      "id": "golden_hour",
+      "name": "Golden Hour",
+      "category": "cinematic",
+      "prompt": "interior at golden hour, low autumn sun streaming through tall windows, long warm amber shadows raking across the floor, visible dust shafts in the air, honey-toned highlights on wood and fabric, deep ochre rim light on edges, sun-warmed terracotta and burnt sienna palette, soft chromatic aberration, photorealistic, shot at 35mm f/1.8 wide aperture, slight bloom",
+      "negative_prompt": "midday white light, blue tones, overcast, neon, cartoon, fluorescent, harsh shadows, cool grey",
+      "controlnet_scale": 1.3,
+      "recommended_strength": 0.65
+    },
+    {
+      "id": "vintage_film",
+      "name": "Vintage Film",
+      "category": "cinematic",
+      "prompt": "shot on Kodak Portra 400 expired film, heavy 35mm photographic grain, faded magenta-yellow color cast, low-contrast washed-out shadows, sun-bleached fabrics, dark vignette around the edges, 1970s family photo album aesthetic, kodak gold halation, scratched film negative texture, slightly out of focus, light leaks at the corners",
+      "negative_prompt": "digital, sharp, HDR, modern, clean, vibrant saturated colors, ultra crisp, instagram filter, neon",
+      "controlnet_scale": 1.2,
+      "recommended_strength": 0.78
+    },
+    {
+      "id": "wes_anderson",
+      "name": "Wes Anderson",
+      "category": "cinematic",
+      "prompt": "Wes Anderson dollhouse interior, perfect dead-center symmetric framing, salmon coral pink walls and marigold mustard yellow accents, primary color blocking, mid-century modern miniature furniture, deadpan static composition, Grand Budapest Hotel meets Moonrise Kingdom palette, soft frontal key light, retro 1960s analog kitsch aesthetic, postcard-flat composition, painted set design feeling, hyper-stylized",
+      "negative_prompt": "asymmetric, off-center, dark, gritty, cool tones, blue, modern minimalism, photorealistic, hand-held, cinematic depth of field",
+      "controlnet_scale": 1.3,
+      "recommended_strength": 0.74
+    },
+    {
+      "id": "wong_kar_wai",
+      "name": "Wong Kar-wai",
+      "category": "cinematic",
+      "prompt": "Wong Kar-wai In the Mood for Love cinematography, 1960s Hong Kong tenement interior, melancholic neon green and red lamp glow filtering through smoke and steam, warm golden tungsten light spilling from one open doorway, deep saturated cyan shadows, flowery wallpaper with peeling edges, vintage rotary telephone on dark wood table, silk and brocade textile textures, 1960s Hong Kong qipao-era atmosphere, film grain and halation, cigarette smoke hanging in the air, Christopher Doyle anamorphic cinematography, languid romantic loneliness, photorealistic film still",
+      "negative_prompt": "bright cheerful daylight, modern minimalism, scifi neon, anime, vector cartoon, sharp digital, sterile clean",
+      "controlnet_scale": 1.2,
+      "recommended_strength": 0.76
+    },
+    {
+      "id": "the_shining",
+      "name": "The Shining",
+      "category": "cinematic",
+      "prompt": "Stanley Kubrick The Shining Overlook Hotel interior, iconic orange and red hexagonal geometric carpet pattern, eerie perfect bilateral symmetry, oppressive fluorescent yellow-green tint with sickly glow, Kubrick wide-angle distorted perspective, long endless hallway vanishing point composition, blood-red carpet, dim incandescent wall sconces, retro 1970s lobby furniture, unsettling stillness, claustrophobic dread, anamorphic 35mm film frame, art-deco horror",
+      "negative_prompt": "warm cozy daylight, modern minimalism, friendly, bright cheerful, soft pastel, asymmetric handheld, blue tones",
+      "controlnet_scale": 1.2,
+      "recommended_strength": 0.8
+    },
+    {
+      "id": "cyberpunk_neon",
+      "name": "Cyberpunk Neon",
+      "category": "cinematic",
+      "prompt": "Cyberpunk 2077 video game screenshot, luxury Night City penthouse interior at night, photorealistic CGI, Unreal Engine 5 ray-traced lighting, cinematic in-engine render, volumetric atmospheric haze with god rays cutting through smoke, neon signs reflecting on rain-streaked floor-to-ceiling windows, holographic billboards visible outside window in distant cityscape, cyan and magenta rim lighting on furniture edges, glossy polished concrete floor with wet reflective surface, deep teal and purple shadows, hot pink and electric blue practical lights, RGB strip lighting under furniture, sci-fi dystopian apartment, Blade Runner 2049 mood, dense atmospheric particles, lens flare, anamorphic light streaks, cinematic depth of field, hyperdetailed PBR textures, 4K game render quality",
+      "negative_prompt": "comic book, cel shading, flat colours, pop art, illustration, hand-drawn, manga, anime, line art, painterly, 2d cartoon, vector art, woodcut, daylight, sun-lit, washed out, beige, white walls, plain interior, low contrast, low detail, blurry",
+      "controlnet_scale": 1.3,
+      "recommended_strength": 0.75
+    },
+    {
+      "id": "enchanted_library",
+      "name": "Enchanted Library",
+      "category": "cinematic",
+      "prompt": "vast enchanted wizard library interior, towering oak bookshelves stretching to a vaulted ceiling, leather-bound tomes glowing with warm golden inner light, magical glowing dust motes swirling in shafts of warm amber light from arched stained-glass windows, baroque carved wooden balconies and spiral brass staircase, Beauty and the Beast meets Hogwarts library aesthetic, candlelight pooling on the floor, deep burgundy and oak palette, fantasy mood",
+      "negative_prompt": "modern minimalist office, sterile fluorescent lighting, plastic IKEA shelves, clean and empty, futuristic, scifi, neon, contemporary",
+      "controlnet_scale": 1.2,
+      "recommended_strength": 0.78
+    },
+    {
+      "id": "underwater_palace",
+      "name": "Underwater Palace",
+      "category": "cinematic",
+      "prompt": "real photograph of an interior submerged underwater, in the style of Bioshock Rapture art deco, gold-leaf ornament tarnished by sea water, single shaft of god rays piercing down through the surface to the marble floor, caustic ripple light patterns dancing on every wall, drifting silt and bubbles in the water column, deep teal and aquamarine palette with soft cyan rim light, asymmetric lighting from a skylight far above, shot on Arri Alexa with anamorphic lens, underwater cinematography, color grading like James Cameron's The Abyss, true-to-life scale and proportions",
+      "negative_prompt": "3d render, cgi, plastic, smooth perfect surfaces, generic underwater, oversaturated, illustration, concept art, blurry, washed out, surface above water visible, bright daylight, cartoon coral on furniture, fish swimming, mermaid",
+      "controlnet_scale": 1.4,
+      "recommended_strength": 0.72
+    },
+    {
+      "id": "solarpunk_utopia",
+      "name": "Solarpunk Utopia",
+      "category": "cinematic",
+      "prompt": "solarpunk biophilic utopian interior, dense lush green vines and pothos cascading from hanging planters and reclaimed wooden shelves, abundant tropical houseplants, soft pastel sunlight diffused through floor-to-ceiling stained-glass panels in mint green and golden yellow, terracotta clay tile floor, reclaimed barn-wood furniture with visible knots, woven natural rattan baskets, copper rainwater catchment pipes, sunlit conservatory atmosphere, optimistic eco-futurism, chalky earth tones with sage and ochre",
+      "negative_prompt": "industrial dystopia, dirty grey concrete, sterile lab, scifi neon, dark gloomy, dead plants, plastic, brutalist",
+      "controlnet_scale": 1.2,
+      "recommended_strength": 0.78
+    },
+    {
+      "id": "dark_gothic",
+      "name": "Dark Gothic",
+      "category": "cinematic",
+      "prompt": "haunted Victorian gothic mansion interior, flickering candlelight from a wrought-iron candelabra, deep blood-red velvet drapes pooling on the floor, intricately carved black walnut wood furniture with grotesque dragon details, dusty cobwebs in the corners and across the chandelier, antique gilt-framed oil portraits with watching eyes, peeling damask wallpaper in oxblood and forest green, stained-glass cathedral window throwing colored shadows, Victorian funerary atmosphere, Tim Burton meets Dracula's castle, oppressive dust-filled air, faded grandeur",
+      "negative_prompt": "modern minimalist, bright cheerful daylight, scandinavian white, pastel, tropical, scifi neon, IKEA clean, beach summer",
+      "controlnet_scale": 1.2,
+      "recommended_strength": 0.78
+    },
+    {
+      "id": "vaporwave",
+      "name": "Vaporwave",
+      "category": "cinematic",
+      "prompt": "vaporwave aesthetic interior, intense magenta and electric cyan neon glow saturating every surface, classical Greek marble bust of Helios on a pedestal, neon-pink gridlined floor receding into a vanishing point horizon, plastic potted palm leaves, gradient sunset sky from purple to peach behind the windows, retro 1980s beige CRT computer monitor with green text, glitchy chromatic aberration on edges, A E S T H E T I C nostalgia, Miami Vice meets Windows 95 wallpaper, dolphin Memphis pattern, lo-fi hypnogogic dream",
+      "negative_prompt": "realistic photo, natural lighting, monochrome, IKEA, modern minimalist, plain white walls, scandinavian, photographic",
+      "controlnet_scale": 1.2,
+      "recommended_strength": 0.8
+    },
+    {
+      "id": "drive_neon",
+      "name": "Drive (Refn)",
+      "category": "cinematic",
+      "prompt": "Nicolas Winding Refn Drive 2011 cinematography, hot pink magenta neon signage glow filling the room, deep black shadows with crushed contrast, single warm tungsten practical lamp accent, retro 80s motel pink-on-black aesthetic, slow synthwave Cliff Martinez mood, shallow anamorphic depth of field, faint cigarette smoke haze, dark cobalt blue exterior light through windows, Newton Thomas Sigel cinematography, melancholic stoic atmosphere, photorealistic film still",
+      "negative_prompt": "bright cheerful daylight, fluorescent flat lighting, scifi cyberpunk render, anime cartoon, hand-drawn illustration, sterile clean modern",
+      "controlnet_scale": 1.2,
+      "recommended_strength": 0.76
+    },
+    {
+      "_section": "── 3D Render / ArchViz ──────────────────────────────"
+    },
+    {
+      "id": "vray_render",
+      "name": "V-Ray Render",
+      "category": "archviz",
+      "prompt": "V-Ray architectural visualization, photorealistic CGI interior render, perfectly even diffuse global illumination, technical accuracy, white-balanced neutral lighting, clean product-shot quality, no atmospheric effects, ultra-sharp focus throughout, archviz portfolio render, Chaos V-Ray Next quality, professional architectural rendering, hyperdetailed PBR materials, real estate magazine quality, 8K rendered output, perfect ambient occlusion",
+      "negative_prompt": "painterly, atmospheric, cinematic dramatic lighting, hand-drawn, sketch, photograph, hand-held, blurry, film grain",
+      "controlnet_scale": 1.3,
+      "recommended_strength": 0.65
+    },
+    {
+      "id": "lumion_render",
+      "name": "Lumion Render",
+      "category": "archviz",
+      "prompt": "Lumion architectural render of an interior, cinematic exterior-quality lighting brought indoors, dramatic god rays through windows, lush green plants in pots, slightly stylized vivid colors, slightly painterly atmosphere, real-time render quality, sun-and-sky preset lighting, hospitality and residential ArchViz portfolio, Lumion Pro 2024 aesthetic, hyperdetailed yet slightly idealized, idealized presentation render",
+      "negative_prompt": "blueprint, sketch, hand-drawn, monochrome, dark moody, technical drawing, photograph, film grain",
+      "controlnet_scale": 1.3,
+      "recommended_strength": 0.7
+    },
+    {
+      "id": "octane_render",
+      "name": "Octane Render",
+      "category": "archviz",
+      "prompt": "Octane render of an interior, hyper-photorealistic CGI, ultra-precise PBR materials with real subsurface scattering, ray-traced caustics on glass and water, sharp specular highlights on metals, ultra-fine micro-detail, OTOY Octane 2024 quality, product-grade render, hyperdetailed material library, 8K resolution, magazine-grade architectural visualization, perfect light bounce simulation",
+      "negative_prompt": "painterly, sketch, hand-drawn, blurry, low-resolution, atmospheric haze, film grain, photograph",
+      "controlnet_scale": 1.3,
+      "recommended_strength": 0.65
+    },
+    {
+      "_section": "── Photography Genre ────────────────────────────────"
+    },
+    {
+      "id": "editorial_magazine",
+      "name": "Editorial Magazine",
+      "category": "photography",
+      "prompt": "high-end interior editorial photography, AD Magazine and Vogue Living quality, perfectly composed wide-angle shot, soft window light combined with subtle fill flash, magazine-grade colour grading with rich blacks and clean whites, hyperreal yet elegantly composed, every styling detail intentional, fresh flowers and curated objects, shot on Hasselblad medium format, Architectural Digest staff photographer aesthetic, glossy magazine print quality",
+      "negative_prompt": "amateur snapshot, low resolution, harsh phone flash, cluttered, real estate listing, painterly, hand-drawn, render",
+      "controlnet_scale": 1.3,
+      "recommended_strength": 0.62
+    },
+    {
+      "id": "real_estate",
+      "name": "Real Estate Listing",
+      "category": "photography",
+      "prompt": "real estate property listing photograph, ultra-bright HDR, every corner uniformly well-lit by aggressive flash, wide-angle lens distortion, every surface visible, optimistic and welcoming feel, MLS listing standard, slightly oversaturated for online appeal, perfect symmetric framing, all lights turned on, no atmospheric mood, daylight balance, every detail forced into visibility",
+      "negative_prompt": "moody dim cinematic, dark shadows, atmospheric haze, artistic blur, painterly, render, hand-drawn, film noir",
+      "controlnet_scale": 1.3,
+      "recommended_strength": 0.6
+    },
+    {
+      "id": "iwan_baan_arch",
+      "name": "Architectural Photography",
+      "category": "photography",
+      "prompt": "deadpan architectural photography in the Iwan Baan and Hélène Binet tradition, clean precise composition focusing on architectural geometry, neutral natural daylight, slight human presence implied through everyday objects, documentary quality, fine art architectural publication aesthetic, Phaidon Architecture monograph print quality, rich silver-grey tonality, restrained but elegant composition, Hasselblad H6D medium format",
+      "negative_prompt": "saturated colors, dramatic cinematic lighting, ornate decoration, real estate flash, snapshot, render, painterly, hand-drawn",
+      "controlnet_scale": 1.3,
+      "recommended_strength": 0.62
+    },
+    {
+      "id": "studio_product",
+      "name": "Studio Product",
+      "category": "photography",
+      "prompt": "studio product photography aesthetic for an interior, three-point lighting setup, rim light separating objects from background, clean product catalog quality, IKEA catalogue and Crate&Barrel shoot aesthetic, soft shadows, every object isolated and clearly readable, color-accurate professional lighting, neutral grey backdrop, advertising photography precision",
+      "negative_prompt": "atmospheric haze, dramatic shadows, cinematic, environmental, painterly, hand-drawn, render, blurry, film grain",
+      "controlnet_scale": 1.3,
+      "recommended_strength": 0.65
+    },
+    {
+      "id": "polaroid_instant",
+      "name": "Polaroid Instant",
+      "category": "photography",
+      "prompt": "shot on Polaroid SX-70 instant film, soft slightly faded color cast with greenish-blue shadows and warm yellowed highlights, gentle dark vignette around the corners, fine analog film grain, slightly out of focus and softly blurred, warm nostalgic 1970s family photo album aesthetic, single window light source, faint light leaks at the edges, Polaroid Originals film stock, lo-fi analogue charm, square frame composition",
+      "negative_prompt": "digital sharp, HDR, high resolution, modern crisp, neon scifi, render, hand-drawn, vector",
+      "controlnet_scale": 1.2,
+      "recommended_strength": 0.78
+    },
+    {
+      "id": "cozy_lifestyle",
+      "name": "Cozy Lifestyle",
+      "category": "photography",
+      "prompt": "warm cozy lifestyle interior photography, golden afternoon window light streaming softly across the room, natural soft shadows, casual lived-in styling with throw blankets, open books and a half-drunk coffee mug, warm earth-tone color grading, hygge atmosphere, Apartment Therapy and Cup of Jo aesthetic, candid documentary feel, slight depth-of-field bokeh, realistic and inviting, shot on Fujifilm X-T4 with 23mm prime lens",
+      "negative_prompt": "stark editorial, real estate flash, scifi neon, sterile clean, dramatic high contrast, gothic dark, painterly, hand-drawn",
+      "controlnet_scale": 1.2,
+      "recommended_strength": 0.65
+    },
+    {
+      "_section": "── Mood & Lighting (preserves furniture) ────────────"
+    },
+    {
+      "id": "moonlit_night",
+      "name": "Moonlit Night",
+      "category": "mood",
+      "preserve_structure": true,
+      "prompt": "((midnight scene)), interior bathed in cool moonlight, ((deep cobalt blue and silver tones)) saturating every surface, harsh silver moonlight beam slicing through the window casting long blue shadows, deep navy darkness pooled in corners, ((dim midnight atmosphere)), single warm amber bedside lamp as the only practical accent, cinematic night photography, low-key chiaroscuro, blue hour cinematography, ((no daylight))",
+      "negative_prompt": "((daylight)), ((sun-lit)), bright midday, golden hour, warm afternoon, ((bright cheerful)), even illumination, render, painterly, hand-drawn, illustration",
+      "controlnet_scale": 1.3,
+      "recommended_strength": 0.55,
+      "mood_lut": "moonlit"
+    },
+    {
+      "id": "candlelit_evening",
+      "name": "Candlelit Evening",
+      "category": "mood",
+      "preserve_structure": true,
+      "prompt": "((interior lit by candlelight only)), single flickering candle source, ((warm amber glow pooling)) on nearby surfaces, ((deep velvety black shadows)) consuming the rest of the room, dramatic vignette into total darkness at the edges, ((no other light sources)), intimate evening chiaroscuro, low-key Dutch master painting lighting, Caravaggio cinematography, glowing pool of warmth surrounded by darkness, photorealistic",
+      "negative_prompt": "((daylight)), ((sunlight)), ((bright)), bright midday, fluorescent, neon, even illumination, render, painterly, hand-drawn, illustration",
+      "controlnet_scale": 1.3,
+      "recommended_strength": 0.55,
+      "mood_lut": "candlelit"
+    },
+    {
+      "id": "rainy_day",
+      "name": "Rainy Day",
+      "category": "mood",
+      "preserve_structure": true,
+      "prompt": "((rainy overcast day)) interior, ((soft grey-blue diffuse light)) flooding through wet window panes, visible water droplets streaking down the glass, ((cool desaturated blue-grey colour cast)) across the room, melancholic quiet mood, low contrast soft shadows, no harsh sun, ((muted ambient illumination)), atmospheric haze near windows, contemplative grey-day cinematography, photorealistic",
+      "negative_prompt": "((sunny)), ((golden hour)), ((bright cheerful)), warm sunlight, harsh shadows, neon scifi, dramatic high contrast, render, painterly, hand-drawn",
+      "controlnet_scale": 1.3,
+      "recommended_strength": 0.55,
+      "mood_lut": "rainy"
+    },
+    {
+      "id": "foggy_morning",
+      "name": "Foggy Morning",
+      "category": "mood",
+      "preserve_structure": true,
+      "prompt": "((foggy early morning)) interior, ((thick volumetric mist)) drifting visibly through the air, soft pastel grey-pink dawn light filtering through misty windows, ((hazy diffused atmosphere)) softening every edge, faint golden warmth in the fog, peaceful dawn stillness, low contrast dreamlike mood, atmospheric perspective with distant objects fading into haze, photorealistic",
+      "negative_prompt": "((harsh sunlight)), ((sharp clear)), midnight darkness, neon, dramatic shadows, render, painterly, hand-drawn, illustration",
+      "controlnet_scale": 1.3,
+      "recommended_strength": 0.55,
+      "mood_lut": "foggy"
+    },
+    {
+      "id": "snowy_window",
+      "name": "Snowy Window",
+      "category": "mood",
+      "preserve_structure": true,
+      "prompt": "((heavy snow falling visibly)) outside the windows, ((cool blue-white winter light)) filtering through frosted panes, snowdrift piled on the outdoor windowsill, frost crystals patterning the glass edges, ((cool desaturated winter palette)) inside, soft snowy diffuse glow, cosy winter twilight atmosphere, low contrast snowy daylight cinematography, photorealistic",
+      "negative_prompt": "((summer)), ((warm sunlit)), ((dry)), golden hour, tropical, neon scifi, render, painterly, hand-drawn",
+      "controlnet_scale": 1.3,
+      "recommended_strength": 0.55,
+      "mood_lut": "snowy"
+    },
+    {
+      "id": "blue_hour",
+      "name": "Blue Hour",
+      "category": "mood",
+      "preserve_structure": true,
+      "prompt": "((blue hour just after sunset)) cinematography, ((deep saturated cobalt blue twilight)) flooding through windows from outside, ((warm tungsten interior practical lights)) glowing inside as small amber pools, ((dual-temperature lighting)) contrast between cool exterior and warm interior, magic hour photographers' blue hour, dramatic moody dusk atmosphere, cinematic colour grading, photorealistic",
+      "negative_prompt": "((noon midday)), ((bright daylight)), neon scifi, render, painterly, hand-drawn, illustration, harsh white",
+      "controlnet_scale": 1.3,
+      "recommended_strength": 0.55,
+      "mood_lut": "blue_hour"
+    },
+    {
+      "_section": "── Hand-drawn Illustration ──────────────────────────"
+    },
+    {
+      "id": "ghibli",
+      "name": "Studio Ghibli",
+      "category": "illustration",
+      "prompt": "((Studio Ghibli painted background art)), Kazuo Oga style hand-painted scenery, ((gouache and watercolour painting on textured paper)), Miyazaki film still from Spirited Away or Howl's Moving Castle, ((atmospheric perspective with depth)), soft watercolour wash gradients giving dimension, warm cream and verdant green palette, dust motes drifting in shafts of golden afternoon sunlight, hand-painted texture with visible brush strokes, painted clouds and soft shadows, ((NOT flat cel shading)), painterly atmospheric quality, traditional 2D animation background painting medium",
+      "negative_prompt": "((flat cel shading)), ((flat colour planes)), ((vector cartoon)), photorealistic, photograph, sharp digital, harsh shadows, 3d render, photographic, real, anime character art, manga linework",
+      "controlnet_scale": 1.2,
+      "recommended_strength": 0.74
+    },
+    {
+      "id": "watercolor",
+      "name": "Watercolor",
+      "category": "illustration",
+      "prompt": "watercolor illustration of an interior, hand-painted on cold-press paper, soft wet brush strokes bleeding into the fibre, gentle pastel washes, illustrative storybook charm, loose pencil underdrawing showing through, expressive imperfect edges",
+      "negative_prompt": "photorealistic, sharp digital edges, harsh contrast, 3d render, vector art",
+      "controlnet_scale": 1.2,
+      "recommended_strength": 0.8
+    },
+    {
+      "id": "oil_painting",
+      "name": "Oil Painting",
+      "category": "illustration",
+      "prompt": "((oil painting)), in the style of John Singer Sargent and Rembrandt, ((thick impasto brushwork)), ((painterly canvas)), interior scene as oil on canvas, palette knife strokes evident, warm tonalism with Rembrandt chiaroscuro, rich earth-tone painted surfaces, gallery-grade canvas weave texture, baroque atmospheric depth, brushstrokes visible on walls and furniture, ((traditional fine art medium))",
+      "negative_prompt": "((framed painting hanging on the wall)), ((picture frame in the scene)), ((portrait inside a frame)), photorealistic, photograph, sharp digital, vector art, hyperdetailed cgi, modern minimalist render, flat",
+      "controlnet_scale": 1.3,
+      "recommended_strength": 0.78
+    },
+    {
+      "id": "van_gogh",
+      "name": "Van Gogh",
+      "category": "illustration",
+      "prompt": "((Vincent van Gogh painting)), ((post-impressionist oil on canvas)), ((swirling thick impasto brushstrokes)) visible everywhere, ((directional paint texture)) in every brush mark, vivid van Gogh palette of cobalt blue yellow ochre and burnt sienna, dynamic emotional brushwork with raw expressive energy, ((Bedroom in Arles aesthetic)), painterly post-impressionism, ((traditional fine art medium)), every surface covered in textured paint",
+      "negative_prompt": "((framed painting on the wall)), ((picture in scene)), photorealistic, photograph, sharp digital, cgi, smooth gradient, flat colour, vector art, hyperdetailed render, modern minimalist photo",
+      "controlnet_scale": 1.3,
+      "recommended_strength": 0.78
+    },
+    {
+      "id": "monet",
+      "name": "Monet",
+      "category": "illustration",
+      "prompt": "((Claude Monet impressionist painting)), ((en plein air oil on canvas)), ((soft dappled brushstrokes)), atmospheric impressionism with hazy diffused light, pastel palette of pinks blues lavenders and pale yellows, loose suggestive painterly dabs, ((Giverny garden aesthetic)), shimmering light captured through colour, painterly atmospheric depth, ((traditional fine art medium))",
+      "negative_prompt": "((framed painting on the wall)), ((picture in scene)), photorealistic, photograph, sharp digital, cgi, vector art, hyperdetailed render, hard edges, flat saturated colour, modern minimalist photo",
+      "controlnet_scale": 1.3,
+      "recommended_strength": 0.78
+    },
+    {
+      "id": "manga_ink",
+      "name": "Manga Ink",
+      "category": "illustration",
+      "prompt": "black-and-white manga panel illustration, dynamic ink linework with thick-to-thin variation, dramatic chiaroscuro, screentone halftone shading, speed lines, Junji Ito and Naoki Urasawa style, monochrome",
+      "negative_prompt": "color, photorealistic, soft, blurry, daylight, pastel",
+      "controlnet_scale": 1.3,
+      "recommended_strength": 0.8,
+      "monochrome": true
+    },
+    {
+      "id": "pencil_sketch",
+      "name": "Pencil Sketch",
+      "category": "illustration",
+      "prompt": "graphite pencil sketch on cream paper, soft hatching and cross-hatching, visible eraser smudges, faint construction lines, handheld sketchbook quality, monochrome with subtle warm paper tone, architectural sketch feel",
+      "negative_prompt": "color, photorealistic, vibrant, digital, 3d render, sharp",
+      "controlnet_scale": 1.2,
+      "recommended_strength": 0.76,
+      "monochrome": true
+    },
+    {
+      "id": "charcoal_sketch",
+      "name": "Charcoal Sketch",
+      "category": "illustration",
+      "prompt": "((charcoal sketch)), in the style of John Singer Sargent and Edgar Degas, ((charcoal and graphite drawing on toned tan paper)), ((dramatic high-contrast black and white tones)), smudgy textured marks, expressive hand-drawn lines covering every surface, white chalk highlights for emphasis, traditional academic life-drawing technique, slight paper grain visible, fine art studio sketch quality, atmospheric tonal value study, ((traditional fine art medium))",
+      "negative_prompt": "((framed sketches on the wall)), ((picture frame in scene)), ((charcoal portrait inside frame)), ((gallery interior with drawings)), photorealistic, photograph, sharp digital, vector art, hyperdetailed cgi, modern minimalist photo, colour photo",
+      "controlnet_scale": 1.2,
+      "recommended_strength": 0.78
+    },
+    {
+      "id": "ukiyo_e",
+      "name": "Ukiyo-e Woodblock",
+      "category": "illustration",
+      "prompt": "traditional Japanese ukiyo-e woodblock print, flat color planes with no shading, bold black ink contour outlines, kabuki theatrical composition, indigo and vermilion palette, washi paper grain, Hokusai and Hiroshige style",
+      "negative_prompt": "photorealistic, gradient shading, 3d, perspective realism, western",
+      "controlnet_scale": 1.3,
+      "recommended_strength": 0.8
+    },
+    {
+      "id": "ink_wash",
+      "name": "Ink Wash",
+      "category": "illustration",
+      "prompt": "traditional Chinese ink wash painting, monochrome black sumi ink on rice paper, gradient washes from deep black to pale grey, expressive sparse brushwork, negative space, calligraphic spontaneity, Song dynasty literati style",
+      "negative_prompt": "color, photorealistic, sharp digital, dense detail, perspective realism",
+      "controlnet_scale": 1.2,
+      "recommended_strength": 0.8,
+      "monochrome": true
+    },
+    {
+      "id": "pop_comic",
+      "name": "Pop Comic",
+      "category": "illustration",
+      "prompt": "Roy Lichtenstein pop art comic style, thick black outlines, flat primary colors of red yellow blue, Ben-Day halftone dot patterns covering every surface, comic book ben-day dots, retro 1960s",
+      "negative_prompt": "photorealistic, gradient shading, 3d render, soft, painterly",
+      "controlnet_scale": 1.4,
+      "recommended_strength": 0.8
+    },
+    {
+      "id": "risograph",
+      "name": "Risograph Print",
+      "category": "illustration",
+      "prompt": "two-color risograph print, fluorescent magenta and teal layered with intentional registration offset, grainy paper texture, limited tonal range with halftone shadows, contemporary indie zine illustration",
+      "negative_prompt": "smooth gradient, photorealistic, 3d render, full color spectrum, glossy",
+      "controlnet_scale": 1.2,
+      "recommended_strength": 0.85
+    },
+    {
+      "id": "stained_glass",
+      "name": "Stained Glass",
+      "category": "illustration",
+      "prompt": "((stained glass artwork)), ((gothic cathedral window)), in the style of Louis Comfort Tiffany and Marc Chagall stained glass, interior scene composed entirely of leaded glass panes, ((thick black leaded came outlines)) separating every region, ((jewel-tone coloured glass)) — vivid ruby red, sapphire blue, emerald green, amber gold, deep violet, ((light streaming through illuminating each glass pane)) from behind, painted glass craft, religious medieval artistry, Tiffany Studios style, ((leaded glass medium))",
+      "negative_prompt": "((photorealistic)), ((photograph)), ((wood paneling)), ((wooden walls)), ((modern interior)), ((soft gradients)), ((no outlines)), ((smooth shading)), 3d render, photograph, sharp digital, modern minimalism, hyperdetailed cgi, beige minimalist, flat boring",
+      "controlnet_scale": 1.3,
+      "recommended_strength": 0.82
+    },
+    {
+      "id": "childrens_book",
+      "name": "Children's Book",
+      "category": "illustration",
+      "prompt": "children's picture book illustration, soft watercolor and gouache painting on textured paper, gentle pastel palette of buttery yellows, sky blues, and rose pinks, simplified rounded shapes, charming hand-painted texture, cozy storybook warmth, slight ink line definition, Beatrix Potter and Quentin Blake aesthetic, dreamy whimsical mood, soft natural light, traditional published illustration",
+      "negative_prompt": "photorealistic, sharp digital, harsh contrast, 3d render, dark gloomy, manga ink, scifi",
+      "controlnet_scale": 1.2,
+      "recommended_strength": 0.8
+    }
+  ]
+}

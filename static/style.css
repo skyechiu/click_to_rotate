@@ -1,0 +1,4119 @@
+/*
+ * click_to_rotate — Apple-style minimal UI (clean rewrite)
+ * =========================================================
+ * Light by default, dark via prefers-color-scheme.
+ * SF Pro typography, generous whitespace, subtle shadows,
+ * pill buttons, real-wizard step visibility.
+ */
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+*, *::before, *::after { -webkit-font-smoothing: antialiased; }
+
+:root {
+  --bg:           #f5f5f7;
+  --surface:      #ffffff;
+  --surface-2:    #fbfbfd;
+  --canvas:       #1d1d1f;
+  --fg:           #1d1d1f;
+  --fg-2:         #424245;
+  --muted:        #86868b;
+  --line:         rgba(0, 0, 0, 0.08);
+  --line-2:       rgba(0, 0, 0, 0.14);
+  /* Project accent — rose pink (Tailwind rose-500 #EC4899) */
+  --accent:       #ff6a3d;
+  --accent-hover: #db2777;
+  --accent-fg:    #ffffff;
+  --accent-soft:  rgba(255, 106, 61, 0.10);
+  --ok:           #30d158;
+  --warn:         #ff9f0a;
+  --err:          #ff3b30;
+  --shadow-1:     0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-2:     0 4px 14px rgba(0, 0, 0, 0.06);
+  --shadow-3:     0 16px 48px rgba(0, 0, 0, 0.10);
+  --r-sm:         8px;
+  --r:            12px;
+  --r-lg:         16px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg:           #000000;
+    --surface:      #1c1c1e;
+    --surface-2:    #2c2c2e;
+    --canvas:       #0a0a0a;
+    --fg:           #f5f5f7;
+    --fg-2:         #d2d2d7;
+    --muted:        #98989d;
+    --line:         rgba(255, 255, 255, 0.10);
+    --line-2:       rgba(255, 255, 255, 0.20);
+    --accent:       #f472b6;
+    --accent-hover: #ff6a3d;
+    --accent-soft:  rgba(244, 114, 182, 0.18);
+    --shadow-1:     0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-2:     0 4px 14px rgba(0, 0, 0, 0.5);
+    --shadow-3:     0 16px 48px rgba(0, 0, 0, 0.7);
+  }
+}
+
+html, body {
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display",
+               "SF Pro Text", "Helvetica Neue",
+               "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+}
+
+/* ── Header ─────────────────────────────────────────────────────── */
+header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 22px 32px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+header .brand h1 {
+  font-size: 22px; font-weight: 600; letter-spacing: -0.02em;
+}
+header .brand p {
+  font-size: 13px; color: var(--muted); margin-top: 2px;
+}
+#device-tag {
+  font-family: "SF Mono", ui-monospace, monospace;
+  font-size: 11px; padding: 4px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 980px;
+  color: var(--muted);
+}
+
+/* ── Stepper (dots + connecting line) ───────────────────────────── */
+#stepper {
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  padding: 24px 32px;
+}
+#stepper ol {
+  display: flex; max-width: 1100px; margin: 0 auto;
+  list-style: none;
+  position: relative;
+  counter-reset: step;
+}
+#stepper ol::before {
+  content: "";
+  position: absolute; top: 14px; left: 14px; right: 14px;
+  height: 1px; background: var(--line);
+  z-index: 0;
+}
+#stepper .step {
+  flex: 1;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  position: relative; z-index: 1;
+}
+#stepper .step .dot {
+  width: 28px; height: 28px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  color: var(--muted);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 600;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+#stepper .step .lbl {
+  font-size: 11px; color: var(--muted);
+  font-weight: 500; letter-spacing: 0.01em;
+  transition: color 0.2s;
+}
+#stepper .step.active .dot {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+  transform: scale(1.08);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+#stepper .step.active .lbl { color: var(--fg); font-weight: 600; }
+#stepper .step.done .dot {
+  background: var(--ok); border-color: var(--ok); color: white;
+}
+#stepper .step.done .lbl { color: var(--fg-2); }
+
+/* ── Main / wizard step container ───────────────────────────────── */
+main {
+  max-width: 1080px; margin: 0 auto;
+  padding: 28px 32px 80px;
+}
+.wizard-step { animation: stepIn 0.32s cubic-bezier(0.4, 0, 0.2, 1); }
+@keyframes stepIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.step-header { margin-bottom: 24px; }
+.step-header h2 {
+  font-size: 32px; font-weight: 600; letter-spacing: -0.02em;
+  margin-bottom: 6px;
+}
+.step-header p {
+  font-size: 15px; color: var(--muted); max-width: 640px;
+}
+
+/* ── Buttons ────────────────────────────────────────────────────── */
+button {
+  font-family: inherit;
+  padding: 9px 20px;
+  background: var(--surface);
+  color: var(--fg);
+  border: 1px solid var(--line-2);
+  border-radius: 980px;
+  font-size: 13px; font-weight: 500;
+  cursor: pointer;
+  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+  white-space: nowrap;
+}
+button:hover:not(:disabled) {
+  background: var(--surface-2);
+  border-color: var(--accent);
+  color: var(--accent);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-1);
+}
+button:active:not(:disabled) { transform: translateY(0) scale(0.97); }
+button:disabled { opacity: 0.32; cursor: not-allowed; }
+
+button.primary {
+  background: var(--accent); color: var(--accent-fg);
+  border-color: var(--accent);
+}
+button.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: white;
+}
+button.ghost {
+  background: transparent; color: var(--muted); border-color: var(--line);
+}
+button.ghost:hover:not(:disabled) {
+  background: var(--surface-2); color: var(--fg);
+}
+
+/* ── Inputs ─────────────────────────────────────────────────────── */
+input[type="text"], select {
+  font-family: inherit;
+  padding: 9px 14px;
+  background: var(--surface);
+  color: var(--fg);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  transition: all 0.15s;
+}
+input[type="text"]:focus, select:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--surface);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+input[type="checkbox"], input[type="radio"] {
+  accent-color: var(--accent);
+  width: 14px; height: 14px;
+  margin-right: 6px; vertical-align: -2px;
+}
+input[type="range"] {
+  accent-color: var(--accent);
+  flex: 1; max-width: 280px;
+}
+label { font-size: 13px; color: var(--fg-2); font-weight: 500; }
+label.check { font-weight: 400; color: var(--fg); cursor: pointer; }
+
+/* ── Mask confirmation panel (Step 6 two-step flow) ─────────────── */
+.confirm-panel {
+  display: none;
+  margin: 12px 0;
+  padding: 14px 16px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-md);
+  animation: confirm-in 0.18s ease-out;
+}
+.confirm-panel.open { display: block; }
+@keyframes confirm-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.confirm-title {
+  font-weight: 600;
+  font-size: 14px;
+  margin-bottom: 8px;
+  color: var(--accent);
+}
+.confirm-row {
+  font-size: 13px;
+  margin-bottom: 4px;
+  color: var(--fg);
+}
+.confirm-row.hint {
+  color: var(--fg-2);
+  font-size: 12px;
+}
+.confirm-actions {
+  margin-top: 10px;
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+/* ── Per-card strength controls (Step 4 multi-grid) ────────────── */
+.strength-pill {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 999px;
+  letter-spacing: 0.02em;
+}
+.multi-controls {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.multi-chips { display: flex; gap: 4px; }
+.mini-chip {
+  font-size: 11px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--fg-2);
+  border: 1px solid var(--line-2);
+  cursor: pointer;
+  transition: all 0.12s;
+}
+.mini-chip:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.rerender-btn {
+  margin-left: auto;
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: var(--r-sm);
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  cursor: pointer;
+  font-weight: 500;
+  transition: all 0.12s;
+}
+.rerender-btn:hover { background: var(--accent); color: white; }
+
+/* ── Scene-caption editor (Step 2) ─────────────────────────────── */
+.caption-row {
+  margin: 18px 0 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 720px;
+}
+.caption-row label {
+  font-size: 13px;
+  color: var(--fg);
+  font-weight: 500;
+}
+.caption-row input[type="text"],
+.caption-row textarea#scene-caption {
+  flex: 1 1 auto;
+  font-size: 14px;
+  padding: 10px 14px;
+  font-family: inherit;
+  line-height: 1.5;
+  resize: vertical;            /* user can drag if they want even more room */
+  min-height: 44px;            /* ≈ one line + padding, matches old input */
+  max-height: 320px;           /* cap so it never eats the whole step */
+  overflow-y: auto;            /* scrollbar appears past the cap */
+  width: 100%;
+  box-sizing: border-box;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+.caption-input-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;     /* keep button glued to the top of textarea */
+  width: 100%;
+}
+.caption-input-row #enhance-caption-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-size: 13px;
+  padding: 0 16px;
+  min-height: 44px;            /* match textarea baseline so they align */
+}
+
+/* ── Common helpers ─────────────────────────────────────────────── */
+.hidden { display: none !important; }
+.hint { font-size: 12px; color: var(--muted); }
+.row {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  margin-top: 14px;
+}
+.step-nav {
+  display: flex; justify-content: space-between; align-items: center;
+  gap: 12px; margin-top: 32px;
+  padding-top: 20px; border-top: 1px solid var(--line);
+}
+.step-nav-right { display: flex; gap: 10px; }
+
+/* ── Step 1 — upload ────────────────────────────────────────────── */
+#upload-drop {
+  background: var(--surface);
+  border: 1.5px dashed var(--line-2);
+  border-radius: var(--r-lg);
+  padding: 80px 30px;
+  display: flex; gap: 16px; align-items: center; justify-content: center;
+  transition: all 0.2s;
+}
+#upload-drop.drag {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.preview {
+  margin-top: 20px;
+  max-width: 100%; max-height: 60vh;
+  border-radius: var(--r);
+  box-shadow: var(--shadow-2);
+  display: block;
+}
+
+/* ── Step 2 / 4 dual-pane ───────────────────────────────────────── */
+.dual-pane {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 20px;
+}
+.dual-pane > div {
+  background: var(--surface);
+  border-radius: var(--r);
+  padding: 18px;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-1);
+}
+.dual-pane h4 {
+  font-size: 11px; font-weight: 600; color: var(--muted);
+  text-transform: uppercase; letter-spacing: 0.08em;
+  margin-bottom: 12px;
+}
+.dual-pane img {
+  width: 100%; max-height: 50vh; object-fit: contain;
+  border-radius: var(--r-sm);
+  background: var(--canvas);
+  display: block;
+}
+.placeholder {
+  height: 50vh;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  font-size: 13px; gap: 4px;
+  background: var(--canvas); color: rgba(255,255,255,0.7);
+  border-radius: var(--r-sm);
+}
+
+/* Spinner ring for the Generating overlay */
+.spinner {
+  width: 36px; height: 36px;
+  border: 3px solid rgba(255,255,255,0.12);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.85s linear infinite;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Stable progress overlay — no layout jitter as text changes */
+#stylize-pending { gap: 12px; padding: 0 24px; }
+#stylize-phase {
+  min-height: 20px;
+  font-size: 14px; font-weight: 600;
+  text-align: center;
+}
+#stylize-elapsed {
+  font-variant-numeric: tabular-nums;     /* fixed-width digits */
+  font-feature-settings: "tnum";
+  min-width: 100px; text-align: center;
+}
+.confirm-img {
+  width: 100%; max-height: 60vh; object-fit: contain;
+  border-radius: var(--r);
+  background: var(--canvas);
+  box-shadow: var(--shadow-2);
+}
+
+/* Multi-style results grid (Step 4 + Step 5) */
+.multi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-top: 18px;
+}
+@media (max-width: 900px) {
+  .multi-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 540px) {
+  .multi-grid { grid-template-columns: 1fr; }
+}
+.multi-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 14px;
+  box-shadow: var(--shadow-1);
+  display: flex; flex-direction: column; gap: 10px;
+  transition: all 0.2s;
+}
+.multi-card.selectable { cursor: pointer; }
+.multi-card.selectable:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-2);
+}
+.multi-card.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow-1);
+}
+.multi-card .multi-name {
+  font-size: 13px; font-weight: 600;
+}
+.multi-card .multi-img {
+  width: 100%; aspect-ratio: 1 / 1; object-fit: cover;
+  border-radius: var(--r-sm); background: var(--canvas);
+}
+.multi-card .multi-status {
+  font-size: 11px; color: var(--muted); min-height: 16px;
+}
+.multi-card .multi-pending {
+  width: 100%; aspect-ratio: 1 / 1;
+  background: var(--canvas);
+  border-radius: var(--r-sm);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  color: rgba(255,255,255,0.5); font-size: 11px; gap: 8px;
+}
+
+/* ── Step 3 — categorised style gallery ─────────────────────────── */
+#style-gallery {
+  display: block;     /* sections stack vertically; grid is per-section */
+}
+.style-section { margin-bottom: 36px; }
+.style-section.hidden { display: none; }
+
+/* Section header */
+.style-section-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+@media (prefers-color-scheme: dark) {
+  .style-section-head { border-bottom-color: rgba(255, 255, 255, 0.08); }
+}
+.style-section-title {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #0f0f0f;
+}
+@media (prefers-color-scheme: dark) {
+  .style-section-title { color: #fafafa; }
+}
+.style-section-blurb {
+  font-size: 13px;
+  color: #6b6b6b;
+}
+@media (prefers-color-scheme: dark) {
+  .style-section-blurb { color: #a0a0a0; }
+}
+
+/* Per-section grid */
+.style-section-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+@media (max-width: 900px) {
+  .style-section-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 540px) {
+  .style-section-grid { grid-template-columns: 1fr; }
+}
+
+/* Filter tabs above the gallery */
+.style-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 28px;
+  padding: 6px;
+  background: rgba(0, 0, 0, 0.04);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 14px;
+  width: fit-content;
+}
+@media (prefers-color-scheme: dark) {
+  .style-tabs {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.08);
+  }
+}
+.style-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #525252;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.style-tab:hover { color: #0f0f0f; background: rgba(255, 255, 255, 0.6); }
+.style-tab.active {
+  background: #ffffff;
+  color: #0f0f0f;
+  border-color: rgba(0, 0, 0, 0.06);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+@media (prefers-color-scheme: dark) {
+  .style-tab { color: #a0a0a0; }
+  .style-tab:hover { color: #fafafa; background: rgba(255, 255, 255, 0.06); }
+  .style-tab.active {
+    background: #1c1c1e;
+    color: #fafafa;
+    border-color: rgba(255, 255, 255, 0.1);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  }
+}
+.style-tab .tab-count {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 7px;
+  background: rgba(0, 0, 0, 0.08);
+  color: #525252;
+  border-radius: 999px;
+  font-family: -apple-system, "SF Pro Text", system-ui, sans-serif;
+}
+.style-tab.active .tab-count {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+@media (prefers-color-scheme: dark) {
+  .style-tab .tab-count {
+    background: rgba(255, 255, 255, 0.08);
+    color: #a0a0a0;
+  }
+}
+.style-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 18px;
+  cursor: pointer;
+  box-shadow: var(--shadow-1);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.style-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-2);
+  border-color: var(--line-2);
+}
+.style-card.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow-1);
+}
+.style-card .name {
+  font-size: 15px; font-weight: 600; margin-bottom: 4px;
+}
+.style-card .cat {
+  font-size: 10px; color: var(--muted);
+  text-transform: uppercase; letter-spacing: 0.08em;
+  margin-bottom: 10px;
+}
+.style-card .prompt {
+  font-size: 12px; color: var(--muted);
+  line-height: 1.5;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ── Step 4 — form grid ─────────────────────────────────────────── */
+.form-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 18px; margin-top: 24px;
+}
+.field {
+  display: flex; flex-direction: column; gap: 6px;
+}
+.slider-row {
+  display: flex; align-items: center; gap: 12px;
+}
+
+/* Intensity quick-presets — chip group */
+.intensity-presets {
+  display: flex; gap: 6px; margin-bottom: 8px;
+}
+.preset-chip {
+  padding: 5px 14px; font-size: 12px; font-weight: 500;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  border-radius: 980px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.preset-chip:hover { color: var(--accent); border-color: var(--accent); }
+.preset-chip.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.readout {
+  font-family: "SF Mono", ui-monospace, monospace;
+  font-size: 12px; color: var(--accent);
+  min-width: 50px; text-align: right;
+}
+
+/* ── Step 6 — Undo / Back nav row ────────────────────────────────── */
+.step6-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 16px;
+  flex-wrap: wrap;
+}
+.step6-nav .hint {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted);
+  font-style: italic;
+}
+#undo-btn:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+#undo-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ── Step 6 — action tabs (segmented control) ───────────────────── */
+.action-tabs {
+  display: inline-flex;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 980px;
+  padding: 3px;
+  margin-bottom: 20px;
+}
+.action-tabs .tab {
+  position: relative;
+  padding: 6px 18px;
+  border-radius: 980px;
+  cursor: pointer;
+  font-size: 13px; font-weight: 500;
+  color: var(--muted);
+  transition: all 0.18s;
+}
+.action-tabs .tab input { display: none; }
+.action-tabs .tab:has(input:checked) {
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: var(--shadow-1);
+}
+
+/* ── Step 6 — pane layout ───────────────────────────────────────── */
+#layout {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  height: 70vh; min-height: 520px;
+  margin-top: 14px;
+}
+.pane {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  box-shadow: var(--shadow-1);
+  display: flex; flex-direction: column;
+  overflow: hidden;
+}
+.pane-header {
+  padding: 14px 18px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; gap: 10px;
+  font-size: 13px; font-weight: 500; color: var(--fg-2);
+}
+.pane-header > span:first-child { flex: 1; }
+.pane-header button { padding: 6px 14px; font-size: 12px; }
+
+#src-stage, #viewer-stage {
+  flex: 1; position: relative;
+  background: var(--canvas);
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
+}
+#src-canvas, #overlay-canvas {
+  position: absolute;
+  max-width: 100%; max-height: 100%;
+  pointer-events: none;
+}
+#overlay-canvas { pointer-events: auto; cursor: crosshair; }
+#viewer-canvas { width: 100%; height: 100%; display: block; }
+#viewer-placeholder {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  color: rgba(255, 255, 255, 0.5); font-size: 13px;
+  pointer-events: none;
+}
+#erase-result { max-width: 100%; max-height: 100%; }
+
+#src-controls {
+  padding: 14px 18px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 10px;
+}
+
+/* Modifier-key hint above the controls */
+.multiselect-hint {
+  padding: 8px 18px;
+  background: var(--surface-2);
+  border-top: 1px solid var(--line);
+  font-size: 11px; color: var(--muted);
+  display: flex; gap: 6px; align-items: center; flex-wrap: wrap;
+}
+.multiselect-hint kbd {
+  font-family: "SF Mono", ui-monospace, monospace;
+  font-size: 10px; font-weight: 600;
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 1px 6px;
+  color: var(--fg);
+}
+#viewer-stats {
+  padding: 10px 18px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+
+/* Classify-banner override controls — small "✎ change" link next to the
+   auto-classified label, plus a dropdown that's hidden until clicked.
+   Lets the user fix CLIP's mistake without re-running anything. */
+.classify-edit-btn {
+  margin-left: 6px;
+  padding: 2px 8px;
+  font-size: 11px;
+  border-radius: 10px;
+}
+.classify-override {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+.classify-override select {
+  min-width: 220px;
+  padding: 4px 8px;
+  font-size: 13px;
+}
+
+/* TripoSR multi-view debug grid (under the splat viewer).  Each tile is
+   a 256×256 PNG straight from the model's native triplane render; we
+   show them at responsive sizes so 8 fit per row on wide screens but
+   wrap to 4×2 / 2×4 on narrow ones. */
+#triposr-views {
+  padding: 10px 18px 14px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.triposr-views-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+}
+@media (max-width: 1100px) {
+  .triposr-views-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .triposr-views-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.triposr-views-grid img {
+  width: 100%; aspect-ratio: 1 / 1; object-fit: contain;
+  background: #1a1a1a; border-radius: 4px; display: block;
+}
+
+/* ── Replace mode prompt input row ──────────────────────────────── */
+#replace-row {
+  background: var(--accent-soft);
+  border: 1px solid rgba(255, 106, 61, 0.2);
+  border-radius: var(--r-sm);
+  padding: 10px;
+  margin-bottom: 16px;
+}
+#replace-row input { flex: 1; min-width: 200px; }
+#replace-row input#replace-style-hint { max-width: 240px; flex: 0 1 240px; }
+
+/* ── GraCo granularity slider ───────────────────────────────────── */
+.gran-row {
+  background: var(--accent-soft);
+  border: 1px solid rgba(255, 106, 61, 0.2);
+  border-radius: var(--r-sm);
+  padding: 10px 14px;
+}
+.gran-anchor {
+  font-size: 10px; color: var(--muted);
+  text-transform: uppercase; letter-spacing: 0.08em;
+  font-weight: 600;
+}
+#gran-slider { flex: 1; }
+
+/* ── Classify banner ────────────────────────────────────────────── */
+.banner {
+  background: var(--accent-soft);
+  border: 1px solid rgba(255, 106, 61, 0.2);
+  border-radius: var(--r-sm);
+  padding: 10px 14px;
+  display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+}
+.banner strong {
+  color: var(--accent);
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+/* ── Composite popover ──────────────────────────────────────────── */
+#composite-pane {
+  position: fixed; top: 60px; left: 50%; transform: translateX(-50%);
+  width: min(900px, 92vw); max-height: 85vh;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  box-shadow: var(--shadow-3);
+  display: flex; flex-direction: column;
+  z-index: 100;
+  animation: stepIn 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+}
+#composite-pane #composite-img {
+  max-width: 100%;
+  max-height: calc(85vh - 60px);
+  margin: 16px auto; display: block;
+  border-radius: var(--r-sm);
+}
+
+/* ── Footer ─────────────────────────────────────────────────────── */
+footer {
+  padding: 16px 32px;
+  text-align: center;
+  font-size: 12px; color: var(--muted);
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  margin-top: 40px;
+}
+
+/* ── Responsive ─────────────────────────────────────────────────── */
+@media (max-width: 760px) {
+  #stepper { padding: 16px; overflow-x: auto; }
+  #stepper ol { min-width: 540px; }
+  main { padding: 20px 16px 60px; }
+  .step-header h2 { font-size: 26px; }
+  .dual-pane { grid-template-columns: 1fr; }
+  #layout { grid-template-columns: 1fr; height: auto; }
+  #layout .pane { height: 50vh; min-height: 360px; }
+}
+
+/* ═════════════════════════════════════════════════════════════════════
+   REFINED POLISH LAYER  ·  Linear / Anthropic / Vercel-style restraint
+   ─────────────────────────────────────────────────────────────────────
+   Goal: keep the animations + interactions (hover lifts, transitions,
+   smooth focus rings, stepper glow, button feedback) but strip out the
+   "candy-coloured AI startup" look — no rainbow brand gradients, no
+   triple-radial pink+purple+gold wash, no shimmer-stripe on buttons.
+   Replace with: monochrome ink, ONE warm cream wash, accent used
+   sparingly, sophisticated neutral cards.
+   Delete this entire block to revert to baseline.
+   ═════════════════════════════════════════════════════════════════════ */
+
+/* — Body: ONE warm neutral wash, not a rainbow — */
+html, body {
+  background:
+    radial-gradient(1400px 800px at 50% -10%,
+      rgba(245, 240, 235, 0.6), transparent 60%),
+    #fafaf9;          /* warm cream-white — Anthropic-ish */
+  background-attachment: fixed;
+}
+@media (prefers-color-scheme: dark) {
+  html, body {
+    background:
+      radial-gradient(1400px 800px at 50% -10%,
+        rgba(40, 38, 35, 0.6), transparent 60%),
+      #0a0a0a;
+    background-attachment: fixed;
+  }
+}
+
+/* — Header: frosted glass, sticky.  Brand text is SOLID INK — — */
+header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  padding: 18px 32px;
+  background: rgba(250, 250, 249, 0.78);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+@media (prefers-color-scheme: dark) {
+  header {
+    background: rgba(10, 10, 10, 0.78);
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+  }
+}
+header .brand h1 {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  /* No gradient — solid ink, sophisticated.  The single "_" subtle accent
+     is the only flourish; rest stays editorial. */
+  color: #0f0f0f;
+}
+@media (prefers-color-scheme: dark) {
+  header .brand h1 { color: #fafafa; }
+}
+header .brand p {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 3px;
+  letter-spacing: 0;
+}
+#device-tag {
+  background: rgba(0, 0, 0, 0.04);
+  border-color: rgba(0, 0, 0, 0.08);
+  color: var(--muted);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+@media (prefers-color-scheme: dark) {
+  #device-tag {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+}
+
+/* — Stepper: frosted glass.  Subtler dot glow. — */
+#stepper {
+  position: sticky;
+  top: 68px;
+  z-index: 40;
+  background: rgba(250, 250, 249, 0.7);
+  backdrop-filter: saturate(180%) blur(16px);
+  -webkit-backdrop-filter: saturate(180%) blur(16px);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.04);
+  padding: 18px 32px;
+}
+@media (prefers-color-scheme: dark) {
+  #stepper {
+    background: rgba(10, 10, 10, 0.7);
+    border-bottom-color: rgba(255, 255, 255, 0.06);
+  }
+}
+#stepper .step.active .dot {
+  /* Subtler glow — not the flashy multi-shadow before */
+  box-shadow:
+    0 0 0 4px var(--accent-soft),
+    0 2px 8px rgba(255, 106, 61, 0.18);
+}
+
+/* Position-based depth ramp — each step gets progressively darker so the
+   user reads the bar as a left-to-right "depth gradient" of progress.
+   These set the BASE colour; .active and .done states layer on top. */
+#stepper .step:nth-child(1) .dot { background: #f5f5f4; border-color: #d6d3d1; color: #78716c; }
+#stepper .step:nth-child(2) .dot { background: #e7e5e4; border-color: #a8a29e; color: #57534e; }
+#stepper .step:nth-child(3) .dot { background: #a8a29e; border-color: #78716c; color: #ffffff; }
+#stepper .step:nth-child(4) .dot { background: #57534e; border-color: #44403c; color: #ffffff; }
+#stepper .step:nth-child(5) .dot { background: #292524; border-color: #1c1917; color: #ffffff; }
+#stepper .step:nth-child(6) .dot { background: #0f0f0f; border-color: #000000; color: #ffffff; }
+@media (prefers-color-scheme: dark) {
+  #stepper .step:nth-child(1) .dot { background: #1c1917; border-color: #292524; color: #a8a29e; }
+  #stepper .step:nth-child(2) .dot { background: #292524; border-color: #44403c; color: #d6d3d1; }
+  #stepper .step:nth-child(3) .dot { background: #57534e; border-color: #78716c; color: #ffffff; }
+  #stepper .step:nth-child(4) .dot { background: #a8a29e; border-color: #d6d3d1; color: #1c1917; }
+  #stepper .step:nth-child(5) .dot { background: #d6d3d1; border-color: #e7e5e4; color: #1c1917; }
+  #stepper .step:nth-child(6) .dot { background: #fafaf9; border-color: #ffffff; color: #0f0f0f; }
+}
+
+/* Active state — pink ring on top of whatever depth color the step has */
+#stepper .step.active .dot {
+  box-shadow:
+    0 0 0 3px var(--bg),
+    0 0 0 6px var(--accent),
+    0 4px 14px rgba(255, 106, 61, 0.25);
+  transform: scale(1.1);
+}
+
+/* Done state — keep the position-based depth (no green override).  This
+   means progress is read as "depth fills left-to-right" instead of
+   "green dots stack up", which matches the user's mental model. */
+#stepper .step.done .dot {
+  background: inherit;
+  border-color: inherit;
+  color: inherit;
+}
+
+/* The connecting line gets a matching gradient — light on the left,
+   dark on the right — reinforcing the progression. */
+#stepper ol::before {
+  background: linear-gradient(90deg,
+    #d6d3d1 0%,
+    #a8a29e 25%,
+    #78716c 50%,
+    #44403c 75%,
+    #0f0f0f 100%);
+  height: 2px;
+  opacity: 0.6;
+}
+@media (prefers-color-scheme: dark) {
+  #stepper ol::before {
+    background: linear-gradient(90deg,
+      #292524 0%,
+      #57534e 25%,
+      #a8a29e 50%,
+      #d6d3d1 75%,
+      #fafaf9 100%);
+  }
+}
+
+/* — H2 step titles: solid ink, NOT gradient — */
+.step-header h2 {
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: #0f0f0f;
+  -webkit-text-fill-color: initial;
+  background: none;
+}
+@media (prefers-color-scheme: dark) {
+  .step-header h2 { color: #fafafa; }
+}
+.step-header p {
+  font-size: 15px;
+  color: #6b6b6b;
+}
+@media (prefers-color-scheme: dark) {
+  .step-header p { color: #a0a0a0; }
+}
+
+/* — Cards: cleaner, more refined shadows.  Lift animation kept. — */
+.dual-pane > div,
+#upload-drop,
+.confirm-panel,
+.style-card {
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 14px;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.03),
+    0 4px 16px rgba(0, 0, 0, 0.04);
+  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+              box-shadow 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+              border-color 0.2s;
+}
+.dual-pane > div:hover,
+.style-card:hover {
+  transform: translateY(-1px);
+  border-color: rgba(0, 0, 0, 0.10);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.04),
+    0 12px 28px rgba(0, 0, 0, 0.07);
+}
+@media (prefers-color-scheme: dark) {
+  .dual-pane > div,
+  #upload-drop,
+  .confirm-panel,
+  .style-card {
+    background: #161616;
+    border-color: rgba(255, 255, 255, 0.08);
+    box-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.4),
+      0 4px 16px rgba(0, 0, 0, 0.3);
+  }
+}
+
+/* — Primary button: solid ink (deep slate-black) with hover lift — */
+button.primary {
+  background: #1a1a1a;
+  color: #fafafa;
+  border-color: #1a1a1a;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.12),
+    0 2px 8px rgba(0, 0, 0, 0.06);
+}
+button.primary:hover:not(:disabled) {
+  background: #0a0a0a;
+  border-color: #0a0a0a;
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.18),
+    0 8px 22px rgba(0, 0, 0, 0.12);
+}
+button.primary:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.12);
+}
+@media (prefers-color-scheme: dark) {
+  button.primary {
+    background: #fafafa;
+    color: #0a0a0a;
+    border-color: #fafafa;
+  }
+  button.primary:hover:not(:disabled) {
+    background: #ffffff;
+    color: #000000;
+  }
+}
+
+/* — Depth viewer image: rounded — */
+.dual-pane img,
+#depth-img {
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+/* — H4 column labels: refined small-caps, NOT gradient — */
+.dual-pane h4 {
+  font-size: 10px;
+  font-weight: 600;
+  color: #8b8b8b;
+  -webkit-text-fill-color: initial;
+  background: none;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* — Input focus: clean accent ring — */
+input[type="text"]:focus,
+.caption-row textarea#scene-caption:focus,
+select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+/* — Style card selection: clean ring, no pink halo — */
+.style-card.selected {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 1.5px var(--accent),
+    0 1px 2px rgba(0, 0, 0, 0.04),
+    0 8px 24px rgba(0, 0, 0, 0.06);
+}
+
+/* — Subtle scrollbar — */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.14);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.28);
+  background-clip: content-box;
+}
+@media (prefers-color-scheme: dark) {
+  ::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.16);
+    background-clip: content-box;
+  }
+}
+
+/* — Hint text typographic refinement — */
+.hint, .step-header p {
+  letter-spacing: -0.003em;
+}
+
+/* — Universal smooth transitions (kept from previous polish) — */
+button, input, select, textarea, .style-card, .mini-chip,
+.dual-pane > div {
+  transition-property: background-color, border-color, color, box-shadow,
+                       transform, opacity;
+  transition-duration: 0.2s;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* — Click-to-compare viewport: cards become clickable; selected card gets
+     a pink accent border so the user knows which one is "in" the top
+     comparison pane. — */
+.multi-card { cursor: pointer; }
+.multi-card.compare-active {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 1px 3px rgba(255, 106, 61, 0.15),
+    0 12px 32px rgba(255, 106, 61, 0.18);
+  transform: translateY(-2px);
+}
+
+/* — Upscale overlay: shown while the picked style re-renders at 1536px — */
+#upscale-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 10, 10, 0.55);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  animation: fade-in 0.18s ease-out;
+}
+#upscale-overlay.visible { display: flex; }
+@keyframes fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.upscale-card {
+  width: min(90vw, 460px);
+  padding: 32px 28px;
+  background: #ffffff;
+  border-radius: 18px;
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.06),
+    0 24px 60px rgba(0, 0, 0, 0.18);
+  text-align: center;
+}
+@media (prefers-color-scheme: dark) {
+  .upscale-card {
+    background: #161616;
+    color: #fafafa;
+    box-shadow:
+      0 1px 3px rgba(0, 0, 0, 0.6),
+      0 24px 60px rgba(0, 0, 0, 0.6);
+  }
+}
+.upscale-spinner {
+  width: 36px; height: 36px;
+  margin: 0 auto 18px;
+  border: 3px solid rgba(0, 0, 0, 0.08);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+@media (prefers-color-scheme: dark) {
+  .upscale-spinner { border-color: rgba(255, 255, 255, 0.10); border-top-color: var(--accent); }
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.upscale-title {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin-bottom: 4px;
+}
+.upscale-style {
+  font-size: 13px;
+  color: var(--accent);
+  font-weight: 500;
+  margin-bottom: 22px;
+}
+.upscale-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.upscale-progress-bar {
+  flex: 1;
+  height: 6px;
+  background: rgba(0, 0, 0, 0.06);
+  border-radius: 999px;
+  overflow: hidden;
+}
+@media (prefers-color-scheme: dark) {
+  .upscale-progress-bar { background: rgba(255, 255, 255, 0.08); }
+}
+.upscale-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #ff6a3d 0%, #ff8557 100%);
+  border-radius: 999px;
+  transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.upscale-progress-pct {
+  font-family: "SF Mono", ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-2);
+  min-width: 36px;
+  text-align: right;
+}
+.upscale-phase {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 18px;
+  font-family: "SF Mono", ui-monospace, monospace;
+}
+.upscale-hint {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+  max-width: 360px;
+  margin: 0 auto;
+}
+
+/* — Step 4 top-pane placeholder: "Click any version below" — */
+#stylize-pending {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 32px 20px;
+  text-align: center;
+}
+#stylize-pending .placeholder-icon {
+  font-size: 38px;
+  font-weight: 300;
+  color: var(--accent);
+  opacity: 0.7;
+  animation: bounce-arrow 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+@keyframes bounce-arrow {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(8px); }
+}
+#stylize-pending .placeholder-sub {
+  font-size: 12px;
+  color: var(--muted);
+  max-width: 280px;
+}
+
+/* — Header right-side meta cluster (GitHub link + device tag) — */
+.header-meta { display: flex; align-items: center; gap: 14px; }
+.meta-link {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 12px;
+  font-size: 12px; font-weight: 500;
+  color: var(--fg-2);
+  background: rgba(0, 0, 0, 0.04);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 999px;
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+.meta-link:hover {
+  background: #0f0f0f; color: #fafafa;
+  border-color: #0f0f0f;
+  transform: translateY(-1px);
+}
+@media (prefers-color-scheme: dark) {
+  .meta-link {
+    color: #d2d2d7;
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+  .meta-link:hover {
+    background: #fafafa; color: #0a0a0a;
+    border-color: #fafafa;
+  }
+}
+
+/* ═════════════════════════════════════════════════════════════════════
+   HERO SECTION  ·  research-project-page treatment
+   ═════════════════════════════════════════════════════════════════════ */
+
+.hero {
+  padding: 56px 32px 36px;
+  background:
+    radial-gradient(800px 400px at 20% 10%,
+      rgba(255, 106, 61, 0.08), transparent 60%),
+    radial-gradient(700px 400px at 90% 30%,
+      rgba(99, 102, 241, 0.06), transparent 60%);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+@media (prefers-color-scheme: dark) {
+  .hero {
+    background:
+      radial-gradient(800px 400px at 20% 10%,
+        rgba(244, 114, 182, 0.10), transparent 60%),
+      radial-gradient(700px 400px at 90% 30%,
+        rgba(129, 140, 248, 0.10), transparent 60%);
+    border-bottom-color: rgba(255, 255, 255, 0.06);
+  }
+}
+.hero-inner {
+  max-width: 1080px;
+  margin: 0 auto;
+}
+
+/* Course / institution tag */
+.hero-tag {
+  display: inline-block;
+  padding: 6px 14px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid rgba(255, 106, 61, 0.2);
+  border-radius: 999px;
+  margin-bottom: 20px;
+}
+
+/* Headline */
+.hero-title {
+  font-size: 56px;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+  color: #0f0f0f;
+  margin-bottom: 18px;
+  max-width: 820px;
+}
+.hero-title-accent {
+  background: linear-gradient(120deg, #ff6a3d 0%, #ff8557 60%, #ffb088 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+@media (prefers-color-scheme: dark) {
+  .hero-title { color: #fafafa; }
+}
+
+/* Subtitle / abstract */
+.hero-sub {
+  font-size: 17px;
+  line-height: 1.6;
+  color: #525252;
+  max-width: 720px;
+  margin-bottom: 28px;
+  letter-spacing: -0.005em;
+}
+@media (prefers-color-scheme: dark) {
+  .hero-sub { color: #a8a8a8; }
+}
+
+/* Tech stack pills — strict 3×3 grid so 9 pills fill 3 even rows
+   instead of breaking awkwardly with an orphan pill on the last row. */
+.hero-stack {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 32px;
+}
+@media (max-width: 760px) {
+  .hero-stack { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+  .hero-stack { grid-template-columns: 1fr; }
+}
+/* Stripe / Linear "feature card" style — tiny accent label on top,
+   model name on bottom in mono.  Stacked layout means long model names
+   wrap to 2 lines instead of getting clipped. */
+.stack-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 14px 16px;
+  font-size: 13px;
+  font-weight: 400;
+  color: #475569;
+  background: linear-gradient(180deg,
+    rgba(255, 255, 255, 0.85) 0%,
+    rgba(255, 255, 255, 0.6) 100%);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 12px;
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+  line-height: 1.45;
+  min-width: 0;
+  word-break: break-word;
+  white-space: normal;
+  overflow: visible;
+  box-shadow: var(--shadow-xs);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.stack-pill:hover {
+  border-color: rgba(15, 23, 42, 0.14);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
+}
+@media (prefers-color-scheme: dark) {
+  .stack-pill {
+    color: #cbd5e1;
+    background: linear-gradient(180deg,
+      rgba(255, 255, 255, 0.04) 0%,
+      rgba(255, 255, 255, 0.02) 100%);
+    border-color: rgba(255, 255, 255, 0.08);
+  }
+  .stack-pill:hover {
+    background: linear-gradient(180deg,
+      rgba(255, 255, 255, 0.06) 0%,
+      rgba(255, 255, 255, 0.03) 100%);
+    border-color: rgba(255, 255, 255, 0.14);
+  }
+}
+.stack-pill b {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 10.5px;
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 1px;
+}
+.stack-pill b {
+  font-weight: 600;
+  color: #0f0f0f;
+  margin-right: 6px;
+}
+@media (prefers-color-scheme: dark) {
+  .stack-pill {
+    color: #a8a8a8;
+    background: #161616;
+    border-color: rgba(255, 255, 255, 0.08);
+  }
+  .stack-pill b { color: #fafafa; }
+}
+
+/* Pipeline flow — 5 steps spread across full width with connector arrows */
+.hero-pipeline {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  padding: 18px 20px;
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 14px;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.03),
+    0 6px 24px rgba(0, 0, 0, 0.05);
+  margin-bottom: 28px;
+  font-family: "SF Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  .hero-pipeline {
+    background: #161616;
+    border-color: rgba(255, 255, 255, 0.08);
+  }
+}
+.pl-step {
+  flex: 1 1 0;                    /* equal share of horizontal space */
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #525252;
+  background: #fafafa;
+  border-radius: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (prefers-color-scheme: dark) {
+  .pl-step { background: #0a0a0a; color: #a8a8a8; }
+}
+.pl-step .pl-num {
+  display: inline-flex;
+  align-items: center; justify-content: center;
+  width: 22px; height: 22px;
+  flex-shrink: 0;
+  background: #0f0f0f;
+  color: #ffffff;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: -apple-system, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  .pl-step .pl-num { background: #fafafa; color: #0a0a0a; }
+}
+.pl-step.pl-final {
+  flex: 1.6 1 0;                  /* final step gets a bit more width since
+                                     its label is "Rotate / Erase / Replace" */
+  background: linear-gradient(135deg, var(--accent-soft) 0%, rgba(99, 102, 241, 0.08) 100%);
+  color: var(--accent);
+  font-weight: 600;
+}
+.pl-step.pl-final .pl-num {
+  background: var(--accent);
+  color: #ffffff;
+}
+.pl-arrow {
+  flex: 0 0 28px;                 /* fixed width arrow gutter */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  color: rgba(0, 0, 0, 0.25);
+  font-family: -apple-system, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  .pl-arrow { color: rgba(255, 255, 255, 0.25); }
+}
+
+@media (max-width: 760px) {
+  /* On mobile collapse to a vertical stack — horizontal is too cramped */
+  .hero-pipeline {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .pl-step, .pl-step.pl-final { flex: 1 1 auto; }
+  .pl-arrow { transform: rotate(90deg); flex-basis: 18px; }
+}
+
+/* Example scenes strip */
+.hero-examples { margin-bottom: 36px; }
+.hero-examples-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #8b8b8b;
+  margin-bottom: 12px;
+}
+.hero-examples-strip {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+}
+.hero-examples-strip img {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: 12px;
+  background: #f0f0f0;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+              box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.hero-examples-strip img:hover {
+  transform: translateY(-3px) scale(1.02);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+}
+
+/* CTA */
+.hero-cta {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.hero-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  padding: 12px 22px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fafafa;
+  background: #0f0f0f;
+  border-radius: 999px;
+  text-decoration: none;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.12),
+    0 6px 16px rgba(0, 0, 0, 0.08);
+}
+.hero-btn-primary:hover {
+  background: #000000;
+  transform: translateY(-1px);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.18),
+    0 12px 28px rgba(0, 0, 0, 0.14);
+}
+@media (prefers-color-scheme: dark) {
+  .hero-btn-primary {
+    background: #fafafa;
+    color: #0a0a0a;
+  }
+  .hero-btn-primary:hover { background: #ffffff; }
+}
+.hero-cta-hint {
+  font-size: 12px;
+  color: #8b8b8b;
+}
+
+/* Hero responsive */
+@media (max-width: 760px) {
+  .hero { padding: 36px 20px 24px; }
+  .hero-title { font-size: 36px; }
+  .hero-sub { font-size: 15px; }
+  .hero-examples-strip { grid-template-columns: repeat(3, 1fr); }
+  .hero-pipeline { font-size: 10px; padding: 10px; }
+  .pl-step { padding: 4px 8px; font-size: 10px; }
+}
+
+/* ═════════════════════════════════════════════════════════════════════
+   TYPOGRAPHY + VISUAL POLISH (final layer — overrides earlier rules)
+   ─────────────────────────────────────────────────────────────────────
+   Goal: kill the "blocky" system-font rendering and replace with the
+   exact stack Linear/Vercel/Stripe ship — Inter for sans, JetBrains
+   Mono for code & numbers, with OpenType features tuned for refined
+   glyph shapes (cv11 for friendlier a/g, ss01 for restrained R, tnum
+   for tabular figures inside number-heavy UI like the stepper).
+   ═════════════════════════════════════════════════════════════════════ */
+
+:root {
+  --font-sans:
+    'Inter', -apple-system, BlinkMacSystemFont,
+    'Segoe UI', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei',
+    sans-serif;
+  --font-mono:
+    'JetBrains Mono', 'SF Mono', ui-monospace, 'Cascadia Code',
+    'Consolas', monospace;
+  --shadow-xs:    0 1px 1px rgba(15, 23, 42, 0.04);
+  --shadow-sm:    0 1px 2px rgba(15, 23, 42, 0.04),
+                  0 2px 6px rgba(15, 23, 42, 0.04);
+  --shadow-md:    0 1px 2px rgba(15, 23, 42, 0.05),
+                  0 8px 24px rgba(15, 23, 42, 0.06);
+  --shadow-lg:    0 1px 2px rgba(15, 23, 42, 0.05),
+                  0 16px 40px rgba(15, 23, 42, 0.10);
+  --shadow-xl:    0 1px 2px rgba(15, 23, 42, 0.06),
+                  0 24px 60px rgba(15, 23, 42, 0.14);
+}
+
+/* — Global font + smoothing override — */
+html, body, button, input, select, textarea {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  /* OpenType features:
+       cv11 — friendlier single-storey 'a' and 'g'
+       ss01 — restrained, slightly-narrowed 'R'
+       cv02 — open-tail 'l'
+       tnum — tabular figures (so numbers don't wiggle in tables)
+       calt — contextual alternates
+   */
+  font-feature-settings: 'cv11' on, 'ss01' on, 'cv02' on, 'calt' on;
+}
+
+body {
+  font-weight: 400;
+  letter-spacing: -0.011em;
+}
+
+/* — Heading hierarchy — Inter Display tracks tighter at large sizes — */
+h1, h2, h3, h4 {
+  font-family: var(--font-sans);
+  font-feature-settings: 'cv11' on, 'ss01' on, 'cv02' on;
+}
+.hero-title {
+  font-weight: 800;
+  letter-spacing: -0.045em;            /* very tight = display feel */
+  line-height: 1.02;
+}
+.step-header h2 {
+  font-weight: 700;
+  letter-spacing: -0.032em;
+  line-height: 1.12;
+}
+header .brand h1 {
+  font-weight: 700;
+  letter-spacing: -0.028em;
+}
+.style-section-title {
+  font-weight: 700;
+  letter-spacing: -0.024em;
+}
+
+/* — Code / mono / technical — JetBrains Mono with tabular figures — */
+code, pre, kbd, samp,
+.stack-pill, .stack-pill b,
+.pl-step, .pl-arrow,
+#device-tag,
+.upscale-progress-pct, .upscale-phase,
+.style-tab .tab-count {
+  font-family: var(--font-mono);
+  font-feature-settings: 'tnum' on, 'zero' on, 'cv03' on, 'ss02' on;
+}
+
+/* Stepper numbers — tabular so the dots stay visually centered */
+#stepper .step .dot,
+.pl-step .pl-num {
+  font-family: var(--font-mono);
+  font-feature-settings: 'tnum' on, 'zero' on;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+/* — Refined card system — consistent radii + new shadow scale — */
+.dual-pane > div,
+#upload-drop,
+.confirm-panel,
+.style-card,
+.multi-card,
+.hero-pipeline {
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm);
+  transition:
+    transform     0.25s cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow    0.25s cubic-bezier(0.4, 0, 0.2, 1),
+    border-color  0.20s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.dual-pane > div:hover,
+.style-card:hover,
+.multi-card:hover {
+  box-shadow: var(--shadow-lg);
+  transform: translateY(-1px);
+}
+
+/* — Body links / muted text refinement — */
+.hint, .step-header p, .hero-sub, .style-section-blurb {
+  letter-spacing: -0.006em;
+  line-height: 1.55;
+}
+.hero-sub { font-weight: 400; }
+
+/* — Buttons — slightly taller touch target + refined letter-spacing — */
+button {
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  font-feature-settings: 'cv11' on, 'ss01' on;
+}
+button.primary {
+  font-weight: 600;
+  letter-spacing: -0.008em;
+}
+
+/* — Inputs / selects — same letter-spacing as buttons for visual unity — */
+input[type="text"], select, textarea {
+  font-weight: 400;
+  letter-spacing: -0.005em;
+}
+
+/* — Step header subtitle — slightly larger, tighter tracking — */
+.step-header p { font-size: 15px; }
+
+/* — Refined focus ring — uses --accent-soft + small accent border — */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;        /* the input's box-shadow ring already handles this */
+}
+
+/* — Selection colour matches accent — */
+::selection {
+  background: rgba(255, 106, 61, 0.22);
+  color: inherit;
+}
+
+/* — Decimal/numeric pill (e.g. "0.85" strength chip on multi-cards) — */
+.strength-pill,
+.multi-status,
+.tab-count,
+#strength-readout {
+  font-family: var(--font-mono);
+  font-feature-settings: 'tnum' on, 'zero' on;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* — Hero examples strip caption — uppercase mono for label feel — */
+.hero-examples-label,
+.dual-pane h4,
+#stepper .step .lbl {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-size: 10.5px;
+}
+
+/* — Style category section title gets a leading dot for editorial feel — */
+.style-section-title {
+  font-size: 24px;
+}
+.style-section-blurb { font-size: 13.5px; }
+
+/* — Refined stepper: bigger dots, sharper number rendering — */
+#stepper .step .dot {
+  width: 30px; height: 30px;
+  font-size: 12.5px;
+}
+
+/* — Hero subtitle: slight serif-of-thought via paragraph spacing — */
+.hero-sub {
+  font-size: 18px;
+  line-height: 1.55;
+  max-width: 680px;
+}
+@media (max-width: 760px) {
+  .hero-sub { font-size: 15px; }
+}
+
+/* — Pipeline flow: Inter for labels, mono for the step numbers — */
+.hero-pipeline { font-family: var(--font-sans); }
+.pl-step { font-family: var(--font-sans); font-weight: 500; }
+.pl-step .pl-num { font-family: var(--font-mono); }
+
+/* — Tighter, prettier scrollbar — */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.16);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(15, 23, 42, 0.28);
+  background-clip: content-box;
+}
+@media (prefers-color-scheme: dark) {
+  ::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.18);
+    background-clip: content-box;
+  }
+}
+
+/* — Subtle 1-pixel sharpening on small UI text everywhere — */
+.hint, label, .lbl, .pl-step, .stack-pill, .multi-status,
+.style-section-blurb, .step-header p {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+}
+
+/* — Optional VFX depth export button (Step 2) — */
+.depth-download-row {
+  margin: 16px 0 4px;
+  display: flex;
+  justify-content: flex-start;
+}
+.depth-dl-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  background: linear-gradient(180deg,
+    rgba(255, 255, 255, 0.85) 0%,
+    rgba(255, 255, 255, 0.6) 100%);
+  border: 1px solid rgba(15, 23, 42, 0.10);
+  border-radius: 12px;
+  cursor: pointer;
+  text-align: left;
+  box-shadow: var(--shadow-xs);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.depth-dl-btn:hover {
+  border-color: var(--accent);
+  box-shadow:
+    0 1px 2px rgba(255, 106, 61, 0.12),
+    0 8px 22px rgba(255, 106, 61, 0.10);
+  transform: translateY(-1px);
+}
+.depth-dl-btn .dl-icon {
+  font-size: 18px;
+  color: var(--accent);
+  line-height: 1;
+}
+.depth-dl-btn .dl-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.3;
+}
+.depth-dl-btn .dl-fmt {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #0f0f0f;
+}
+.depth-dl-btn .dl-desc {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #6b7280;
+  letter-spacing: 0;
+}
+@media (prefers-color-scheme: dark) {
+  .depth-dl-btn {
+    background: linear-gradient(180deg,
+      rgba(255, 255, 255, 0.04) 0%,
+      rgba(255, 255, 255, 0.02) 100%);
+    border-color: rgba(255, 255, 255, 0.10);
+  }
+  .depth-dl-btn .dl-fmt   { color: #fafafa; }
+  .depth-dl-btn .dl-desc  { color: #98a3b3; }
+}
+
+/* ═════════════════════════════════════════════════════════════════════
+   STEPPER — refined.  Fixes (a) the connecting line overlapping label
+   text and (b) the overall ugliness of the previous design.
+   Strategy: explicit z-index layers, larger gap between dot and label,
+   line constrained to dot-row only, circles bigger and more refined.
+   ═════════════════════════════════════════════════════════════════════ */
+
+#stepper {
+  padding: 22px 32px 18px;
+}
+#stepper ol {
+  position: relative;
+  padding: 0 32px;        /* keep line away from page edges */
+}
+#stepper .step {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px !important;   /* MUCH bigger gap → label clearly below line */
+  position: relative;
+  z-index: 2;             /* dots + labels on top of line */
+}
+
+/* Connecting line — repositioned to exactly the centre of the 32-px dots,
+   trimmed inside the 32-px-padded ol so it never extends past first/last
+   dot, and pushed behind everything via z-index 0. */
+#stepper ol::before {
+  content: "";
+  position: absolute;
+  top: 17px;              /* (32 / 2) + 1 = exact dot vertical centre */
+  left: calc(8.33% + 16px);   /* centre of 1st of 6 step columns */
+  right: calc(8.33% + 16px);  /* centre of 6th of 6 step columns */
+  height: 1px;
+  background: linear-gradient(90deg,
+    rgba(15, 23, 42, 0.10) 0%,
+    rgba(15, 23, 42, 0.20) 50%,
+    rgba(15, 23, 42, 0.10) 100%);
+  z-index: 0;             /* well behind dots and labels */
+  border-radius: 999px;
+}
+@media (prefers-color-scheme: dark) {
+  #stepper ol::before {
+    background: linear-gradient(90deg,
+      rgba(255, 255, 255, 0.12) 0%,
+      rgba(255, 255, 255, 0.20) 50%,
+      rgba(255, 255, 255, 0.12) 100%);
+  }
+}
+
+/* Refined circles — slightly bigger, cleaner mono numbering */
+#stepper .step .dot {
+  width: 34px !important;
+  height: 34px !important;
+  font-size: 13px !important;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  letter-spacing: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 2;             /* always on top of line */
+  border: 1.5px solid;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Default (pending) dot — light, hollow */
+#stepper .step:not(.active):not(.done) .dot {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.12);
+  color: #8b8b8b;
+}
+@media (prefers-color-scheme: dark) {
+  #stepper .step:not(.active):not(.done) .dot {
+    background: #1c1c1e;
+    border-color: rgba(255, 255, 255, 0.12);
+    color: #8b8b8b;
+  }
+}
+
+/* Done dot — solid ink fill */
+#stepper .step.done .dot {
+  background: #0f0f0f !important;
+  border-color: #0f0f0f !important;
+  color: #ffffff !important;
+}
+@media (prefers-color-scheme: dark) {
+  #stepper .step.done .dot {
+    background: #fafafa !important;
+    border-color: #fafafa !important;
+    color: #0a0a0a !important;
+  }
+}
+
+/* Active dot — pink ring + scale */
+#stepper .step.active .dot {
+  background: #ffffff !important;
+  border-color: var(--accent) !important;
+  color: var(--accent) !important;
+  transform: scale(1.12);
+  box-shadow:
+    0 0 0 5px var(--accent-soft),
+    0 4px 14px rgba(255, 106, 61, 0.30);
+}
+@media (prefers-color-scheme: dark) {
+  #stepper .step.active .dot {
+    background: #1c1c1e !important;
+  }
+}
+
+/* Labels — uppercase ink mono, clear spacing from line above */
+#stepper .step .lbl {
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #8b8b8b;
+  position: relative;
+  z-index: 2;
+  white-space: nowrap;
+  background: transparent;  /* no opaque box hiding the line; line is below */
+}
+#stepper .step.active .lbl {
+  color: var(--accent);
+  font-weight: 700;
+}
+#stepper .step.done .lbl {
+  color: #0f0f0f;
+}
+@media (prefers-color-scheme: dark) {
+  #stepper .step.done .lbl { color: #fafafa; }
+}
+
+/* Kill the older position-based progressive-darkening rules from the polish
+   layer above — they conflict with this clean state-based system. */
+#stepper .step:nth-child(1) .dot,
+#stepper .step:nth-child(2) .dot,
+#stepper .step:nth-child(3) .dot,
+#stepper .step:nth-child(4) .dot,
+#stepper .step:nth-child(5) .dot,
+#stepper .step:nth-child(6) .dot {
+  /* Reset — let the .active / .done / default rules above take over */
+}
+
+/* ════════════════════════════════════════════════════════════════════════ */
+/* VERCEL / LINEAR UPGRADE LAYER · v5                                       */
+/* ──────────────────────────────────────────────────────────────────────── */
+/* Visual + interaction overhaul. Layered on top of all existing rules so   */
+/* it overrides selectively without breaking the existing wizard flow.     */
+/*   1. Refined dark palette + cyan/pink gradient accents                   */
+/*   2. Body-wide subtle dot grid + ambient gradient orbs                   */
+/*   3. Glassmorphism card primitive                                        */
+/*   4. Hero re-skin (gradient title, stat counter row, typewriter)         */
+/*   5. Style-card 3D tilt host (perspective + transform-style)             */
+/*   6. Scroll-reveal default-hidden + revealed states                      */
+/*   7. Skeleton shimmer for long tasks                                     */
+/*   8. Step6 frosted compare-slider handle                                 */
+/* ════════════════════════════════════════════════════════════════════════ */
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* Deepen background; widen gradient palette */
+    --bg-deep:        #07070b;
+    --bg-base:        #0a0a10;
+    --bg-elev1:       #11111a;
+    --bg-elev2:       #16161f;
+    --glass-bg:       rgba(255, 255, 255, 0.035);
+    --glass-bg-hi:    rgba(255, 255, 255, 0.06);
+    --glass-border:   rgba(255, 255, 255, 0.08);
+    --glass-border-hi:rgba(255, 255, 255, 0.16);
+    --txt-strong:     #f5f5fa;
+    --txt-base:       #c5c6d0;
+    --txt-mute:       #7a7c8a;
+    --txt-faint:      #4a4c5a;
+    --grad-pink:      #ff6a3d;
+    --grad-violet:    #ff8557;
+    --grad-cyan:      #ffb088;
+    --grad-cyan-hi:   #ffd0b0;
+    --grad-line:      linear-gradient(135deg, var(--grad-pink), var(--grad-violet) 40%, var(--grad-cyan));
+    --grad-soft:      linear-gradient(135deg, rgba(255, 77, 141, 0.18), rgba(78, 203, 255, 0.18));
+    --shadow-glow:    0 0 0 1px var(--glass-border-hi),
+                      0 8px 24px rgba(0, 0, 0, 0.4),
+                      0 0 32px rgba(196, 79, 255, 0.08);
+  }
+
+  /* Body — pitch dark base + subtle dot grid + two ambient gradient orbs.
+     Pure CSS, no images. The orbs are radial gradients on body::before
+     (top-left pink) and body::after (bottom-right cyan), positioned
+     fixed so they stay in view as the user scrolls. */
+  body {
+    background: var(--bg-deep) !important;
+    color: var(--txt-base);
+    background-image:
+      radial-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px) !important;
+    background-size: 24px 24px !important;
+    background-attachment: fixed !important;
+    position: relative;
+  }
+  body::before, body::after {
+    content: "";
+    position: fixed;
+    pointer-events: none;
+    z-index: 0;
+    width: 65vw;
+    height: 65vw;
+    border-radius: 50%;
+    filter: blur(80px);
+    opacity: 0.35;
+  }
+  body::before {
+    top: -25vw;
+    left: -20vw;
+    background: radial-gradient(circle at center,
+                rgba(255, 77, 141, 0.45) 0%,
+                rgba(255, 77, 141, 0) 60%);
+  }
+  body::after {
+    bottom: -30vw;
+    right: -25vw;
+    background: radial-gradient(circle at center,
+                rgba(78, 203, 255, 0.32) 0%,
+                rgba(78, 203, 255, 0) 60%);
+  }
+  /* Make sure all real content sits above the orb layer */
+  header, .hero, main, nav#stepper { position: relative; z-index: 1; }
+}
+
+/* ─── Glassmorphism primitive ────────────────────────────────────────── */
+.glass-v5 {
+  background: var(--glass-bg, rgba(255, 255, 255, 0.04));
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.08));
+  border-radius: 16px;
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 8px 32px rgba(0, 0, 0, 0.35);
+  transition: border-color .25s ease, transform .25s ease, box-shadow .25s ease;
+}
+.glass-v5:hover {
+  border-color: var(--glass-border-hi, rgba(255, 255, 255, 0.16));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 12px 40px rgba(0, 0, 0, 0.45),
+    0 0 0 1px var(--glass-border-hi);
+}
+
+/* ─── Hero re-skin (V5) ──────────────────────────────────────────────── */
+@media (prefers-color-scheme: dark) {
+  .hero { padding: 72px 24px 48px !important; }
+
+  .hero-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--txt-base);
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: 999px;
+    backdrop-filter: blur(10px);
+    margin-bottom: 24px;
+  }
+  .hero-tag::before {
+    content: "";
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--grad-cyan);
+    box-shadow: 0 0 8px var(--grad-cyan);
+    animation: v5-pulse 2.4s ease-in-out infinite;
+  }
+  @keyframes v5-pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50%      { opacity: 0.4; transform: scale(0.85); }
+  }
+
+  .hero-title {
+    font-size: clamp(48px, 7vw, 88px) !important;
+    line-height: 1.02 !important;
+    letter-spacing: -0.035em !important;
+    font-weight: 700 !important;
+    margin: 0 0 24px 0 !important;
+    color: var(--txt-strong);
+  }
+  .hero-title-accent {
+    background: var(--grad-line);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    background-size: 200% 200%;
+    animation: v5-grad-shift 8s ease-in-out infinite;
+  }
+  @keyframes v5-grad-shift {
+    0%, 100% { background-position: 0% 50%; }
+    50%      { background-position: 100% 50%; }
+  }
+
+  .hero-sub {
+    font-size: 18px !important;
+    line-height: 1.6 !important;
+    color: var(--txt-base) !important;
+    max-width: 720px;
+    margin-bottom: 36px !important;
+  }
+  /* Typewriter caret */
+  .hero-sub[data-typewriter]::after {
+    content: "▍";
+    color: var(--grad-cyan);
+    animation: v5-blink 0.8s steps(1) infinite;
+    margin-left: 2px;
+  }
+  .hero-sub[data-typewriter].typewriter-done::after { display: none; }
+  @keyframes v5-blink { 50% { opacity: 0; } }
+
+  /* Stat counter row — 4 metrics, glass cards */
+  .hero-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin: 32px 0 32px 0;
+    max-width: 760px;
+  }
+  @media (max-width: 720px) {
+    .hero-stats { grid-template-columns: repeat(2, 1fr); }
+  }
+  .hero-stat {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: 14px;
+    padding: 18px 18px 16px;
+    backdrop-filter: blur(10px);
+    transition: border-color .25s ease, transform .25s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero-stat::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    background: var(--grad-line);
+    border-radius: inherit;
+    opacity: 0;
+    transition: opacity .25s ease;
+    z-index: -1;
+    filter: blur(8px);
+  }
+  .hero-stat:hover {
+    border-color: var(--glass-border-hi);
+    transform: translateY(-2px);
+  }
+  .hero-stat:hover::before { opacity: 0.45; }
+  .hero-stat-num {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 32px;
+    font-weight: 600;
+    line-height: 1;
+    color: var(--txt-strong);
+    letter-spacing: -0.02em;
+    background: var(--grad-line);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .hero-stat-lbl {
+    display: block;
+    margin-top: 8px;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--txt-mute);
+  }
+
+  /* Stack pills — V5 frost */
+  .hero-stack { gap: 8px !important; margin-bottom: 28px !important; }
+  .stack-pill {
+    background: var(--glass-bg) !important;
+    border: 1px solid var(--glass-border) !important;
+    backdrop-filter: blur(10px);
+    border-radius: 999px !important;
+    padding: 7px 14px !important;
+    font-size: 12px !important;
+    color: var(--txt-base) !important;
+    transition: border-color .2s ease, transform .2s ease;
+  }
+  .stack-pill:hover {
+    border-color: var(--glass-border-hi) !important;
+    transform: translateY(-1px);
+  }
+  .stack-pill b {
+    background: var(--grad-line);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-right: 6px;
+    font-weight: 600;
+  }
+
+  /* CTA button — gradient primary */
+  .hero-btn-primary {
+    background: var(--grad-line) !important;
+    background-size: 150% 150% !important;
+    color: #08080d !important;
+    font-weight: 600 !important;
+    padding: 12px 24px !important;
+    border-radius: 12px !important;
+    box-shadow:
+      0 8px 24px rgba(255, 77, 141, 0.25),
+      0 0 0 1px rgba(255, 255, 255, 0.1) inset !important;
+    transition: transform .2s ease, box-shadow .2s ease, background-position .4s ease !important;
+  }
+  .hero-btn-primary:hover {
+    transform: translateY(-2px);
+    background-position: 100% 100% !important;
+    box-shadow:
+      0 12px 32px rgba(255, 77, 141, 0.35),
+      0 0 0 1px rgba(255, 255, 255, 0.18) inset !important;
+  }
+}
+
+/* ─── Style gallery: 3D tilt host ─────────────────────────────────────── */
+#style-gallery, .multi-grid {
+  perspective: 1400px;
+}
+.style-card, .multi-cell, #confirm-grid > * {
+  transform-style: preserve-3d;
+  transition: transform .35s cubic-bezier(.2, .8, .2, 1),
+              box-shadow .35s ease,
+              border-color .25s ease !important;
+  will-change: transform;
+  position: relative;
+}
+/* Cursor halo — fades in on hover, follows mouse via JS-set CSS vars */
+.style-card::before, .multi-cell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    240px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(255, 77, 141, 0.18),
+    rgba(78, 203, 255, 0.10) 35%,
+    transparent 60%
+  );
+  opacity: 0;
+  transition: opacity .25s ease;
+  pointer-events: none;
+  z-index: 1;
+}
+.style-card:hover::before, .multi-cell:hover::before { opacity: 1; }
+.style-card:hover, .multi-cell:hover {
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.45),
+    0 0 0 1px var(--glass-border-hi, rgba(255, 255, 255, 0.18));
+}
+/* Make sure card content stays above the halo */
+.style-card > *, .multi-cell > * { position: relative; z-index: 2; }
+
+/* ─── Scroll reveal: hidden → visible on enter viewport ──────────────── */
+.reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity .7s cubic-bezier(.2, .8, .2, 1),
+              transform .7s cubic-bezier(.2, .8, .2, 1);
+  will-change: opacity, transform;
+}
+.reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+/* Stagger via inline --d (delay in ms) on each child */
+.reveal[style*="--d"] { transition-delay: var(--d); }
+
+/* ─── Skeleton shimmer (long task placeholders) ──────────────────────── */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-elev1, #11111a);
+  border-radius: 12px;
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 25%,
+    rgba(255, 255, 255, 0.06) 50%,
+    transparent 75%
+  );
+  background-size: 250% 100%;
+  animation: v5-shimmer 1.6s infinite;
+}
+@keyframes v5-shimmer {
+  0%   { background-position: 250% 0; }
+  100% { background-position: -150% 0; }
+}
+
+/* ─── Step6 frosted compare slider ───────────────────────────────────── */
+.compare-handle, #compare-slider .handle, .step6-compare .handle {
+  width: 44px !important;
+  height: 44px !important;
+  border-radius: 50% !important;
+  background: rgba(20, 20, 30, 0.55) !important;
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  border: 1px solid var(--glass-border-hi, rgba(255, 255, 255, 0.22)) !important;
+  box-shadow:
+    0 0 0 4px rgba(255, 77, 141, 0.15),
+    0 8px 24px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+  display: grid !important;
+  place-items: center;
+  cursor: ew-resize;
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+.compare-handle:hover, #compare-slider .handle:hover {
+  transform: scale(1.08);
+  box-shadow:
+    0 0 0 6px rgba(255, 77, 141, 0.22),
+    0 12px 32px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.compare-handle::before, #compare-slider .handle::before {
+  content: "⇆";
+  font-size: 16px;
+  color: var(--txt-strong);
+  letter-spacing: -2px;
+  font-weight: 600;
+}
+/* Vertical split line: white/cyan animated pulse */
+.compare-divider, #compare-slider .divider, .step6-compare .divider {
+  width: 2px !important;
+  background: linear-gradient(180deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.6) 15%,
+    var(--grad-cyan, #ffb088) 50%,
+    rgba(255, 255, 255, 0.6) 85%,
+    transparent 100%) !important;
+  box-shadow: 0 0 12px rgba(78, 203, 255, 0.5);
+  animation: v5-divider-pulse 2.5s ease-in-out infinite;
+}
+@keyframes v5-divider-pulse {
+  0%, 100% { opacity: 0.85; box-shadow: 0 0 12px rgba(78, 203, 255, 0.5); }
+  50%      { opacity: 1.0;  box-shadow: 0 0 20px rgba(78, 203, 255, 0.8); }
+}
+
+/* Reduce motion respect */
+@media (prefers-reduced-motion: reduce) {
+  .reveal, .reveal.is-visible,
+  .style-card, .multi-cell,
+  .hero-title-accent, .hero-tag::before,
+  .compare-divider, .skeleton::after {
+    transition: none !important;
+    animation: none !important;
+    transform: none !important;
+  }
+  .reveal { opacity: 1; }
+}
+
+/* ════════════════════════════════════════════════════════════════════════ */
+/* V6 · MONO + SIGNAL ORANGE (filmic) — overrides v5 pink/violet/cyan rainbow */
+/* ──────────────────────────────────────────────────────────────────────── */
+/* Single-hue orange story (#ff6a3d core, #ff8557 mid, #ffb088 highlight),  */
+/* cool steel-blue counter-orb, monochrome text hierarchy. Reads "胶片调色  */
+/* 台 / Arri colour science" rather than "2019 SaaS landing page".          */
+/* All overrides via !important to selectively beat the v5 layer above.    */
+/* ════════════════════════════════════════════════════════════════════════ */
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* Reuse v5 var names so existing rules keep working — just swap the
+       hex values to a single-hue orange ramp. */
+    --grad-pink:      #ff6a3d;     /* core signal orange */
+    --grad-violet:    #ff8557;     /* mid orange */
+    --grad-cyan:      #ffb088;     /* warm peach highlight */
+    --grad-cyan-hi:   #ffd0b0;
+    --grad-line:      linear-gradient(120deg, #ff6a3d 0%, #ff8a55 60%, #ffb088 100%);
+    --grad-soft:      linear-gradient(135deg, rgba(255, 106, 61, 0.18), rgba(255, 176, 136, 0.10));
+    --shadow-glow:    0 0 0 1px var(--glass-border-hi),
+                      0 8px 24px rgba(0, 0, 0, 0.45),
+                      0 0 32px rgba(255, 106, 61, 0.08);
+  }
+
+  /* Replace pink (top-left) + cyan (bottom-right) orbs with cool steel
+     (top-left, low-chroma counterweight) + warm orange (bottom-right). */
+  body::before {
+    background: radial-gradient(circle at center,
+                rgba(50, 70, 100, 0.45) 0%,
+                rgba(50, 70, 100, 0) 60%) !important;
+    opacity: 0.45 !important;
+  }
+  body::after {
+    background: radial-gradient(circle at center,
+                rgba(255, 106, 61, 0.30) 0%,
+                rgba(255, 106, 61, 0) 60%) !important;
+    opacity: 0.40 !important;
+  }
+}
+
+/* ─── Hero title accent (tonal orange, not rainbow) ─────────────────────── */
+.hero-title-accent {
+  background: linear-gradient(120deg, #ff6a3d 0%, #ff9870 100%) !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+  color: transparent !important;
+  background-size: 200% 200% !important;
+}
+
+/* ─── Hero tag dot — orange pulse ──────────────────────────────────────── */
+.hero-tag::before {
+  background: #ff6a3d !important;
+  box-shadow: 0 0 8px rgba(255, 106, 61, 0.8) !important;
+}
+
+/* ─── Stat numbers — solid signal orange, no rainbow ───────────────────── */
+.hero-stat-num {
+  background: none !important;
+  -webkit-background-clip: initial !important;
+  background-clip: initial !important;
+  -webkit-text-fill-color: #ff6a3d !important;
+  color: #ff6a3d !important;
+  text-shadow: 0 0 24px rgba(255, 106, 61, 0.18);
+}
+
+/* Hero stat hover glow halo — orange only */
+.hero-stat::before {
+  background: linear-gradient(135deg, #ff6a3d 0%, #ff8557 100%) !important;
+}
+
+/* ─── Stack pill bold highlight — solid orange ─────────────────────────── */
+.stack-pill b {
+  background: none !important;
+  -webkit-background-clip: initial !important;
+  background-clip: initial !important;
+  -webkit-text-fill-color: #ff8557 !important;
+  color: #ff8557 !important;
+}
+
+/* ─── CTA primary — orange filled ──────────────────────────────────────── */
+.hero-btn-primary {
+  background: linear-gradient(135deg, #ff6a3d 0%, #ff8557 60%, #ffa070 100%) !important;
+  background-size: 180% 180% !important;
+  color: #0a0a0e !important;
+  box-shadow:
+    0 8px 24px rgba(255, 106, 61, 0.28),
+    0 0 0 1px rgba(255, 255, 255, 0.10) inset !important;
+}
+.hero-btn-primary:hover {
+  box-shadow:
+    0 12px 32px rgba(255, 106, 61, 0.40),
+    0 0 0 1px rgba(255, 255, 255, 0.20) inset !important;
+}
+
+/* ─── Typewriter caret — orange ────────────────────────────────────────── */
+.hero-sub[data-typewriter]::after {
+  color: #ff6a3d !important;
+}
+
+/* ─── Card cursor halo — orange single-hue ─────────────────────────────── */
+.style-card::before, .multi-cell::before {
+  background: radial-gradient(
+    260px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(255, 106, 61, 0.22),
+    rgba(255, 133, 87, 0.08) 35%,
+    transparent 62%
+  ) !important;
+}
+.style-card:hover, .multi-cell:hover {
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.5),
+    0 0 0 1px rgba(255, 255, 255, 0.16),
+    0 0 36px rgba(255, 106, 61, 0.10) !important;
+}
+
+/* ─── Compare slider — orange, not cyan ────────────────────────────────── */
+.compare-handle, #compare-slider .handle, .step6-compare .handle {
+  box-shadow:
+    0 0 0 4px rgba(255, 106, 61, 0.15),
+    0 8px 24px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+}
+.compare-handle:hover, #compare-slider .handle:hover {
+  box-shadow:
+    0 0 0 6px rgba(255, 106, 61, 0.22),
+    0 12px 32px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+}
+.compare-divider, #compare-slider .divider, .step6-compare .divider {
+  background: linear-gradient(180deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.7) 15%,
+    #ff6a3d 50%,
+    rgba(255, 255, 255, 0.7) 85%,
+    transparent 100%) !important;
+  box-shadow: 0 0 12px rgba(255, 106, 61, 0.55) !important;
+}
+@keyframes v5-divider-pulse {
+  0%, 100% { opacity: 0.85; box-shadow: 0 0 12px rgba(255, 106, 61, 0.55); }
+  50%      { opacity: 1.0;  box-shadow: 0 0 22px rgba(255, 106, 61, 0.85); }
+}
+
+/* ─── Subtle filmic vignette (4 corners darken slightly) ───────────────── */
+@media (prefers-color-scheme: dark) {
+  body::before, body::after { mix-blend-mode: screen; }
+}
+
+/* ─── Stepper colour → v6 signal orange (was v5 pink) ──────────────────── */
+@media (prefers-color-scheme: dark) {
+  #stepper .step.active .dot {
+    background: #ff6a3d !important;
+    color: #0a0a0e !important;
+    border-color: #ff6a3d !important;
+    box-shadow: 0 0 0 4px rgba(255, 106, 61, 0.18) !important;
+  }
+  #stepper .step.active .lbl {
+    color: #ff6a3d !important;
+  }
+  #stepper .step.done .dot {
+    background: rgba(255, 106, 61, 0.7) !important;
+    border-color: rgba(255, 106, 61, 0.7) !important;
+    color: #0a0a0e !important;
+  }
+  /* Connecting line — neutral grey, with active portion orange */
+  #stepper::before, #stepper .progress-line {
+    background: rgba(255, 255, 255, 0.08) !important;
+  }
+  #stepper .progress-line.fill,
+  #stepper::after {
+    background: #ff6a3d !important;
+  }
+}
+
+/* ─── FIX: stepper label vs step heading overlap ───────────────────────── */
+/* Stepper labels sit below the numbered dots; the very next element is the
+   first .wizard-step's <h2>.  Without breathing room they collide vertically.
+   Push the wizard headings down and pad the stepper bottom so labels can
+   render without overlapping the H2. */
+nav#stepper {
+  margin-bottom: 32px !important;
+  padding-bottom: 18px !important;
+}
+.wizard-step .step-header {
+  margin-top: 24px !important;
+}
+.wizard-step .step-header h2 {
+  margin-top: 0 !important;
+  padding-top: 8px;
+}
+/* The first step (#try anchor lands here) needs even more breathing room
+   because it has no preceding wizard-step header to space it. */
+.wizard-step[data-step="1"] {
+  padding-top: 12px;
+}
+
+/* ════════════════════════════════════════════════════════════════════════ */
+/* HERO PIPELINE · Yellow→Red heat ramp                                    */
+/* ──────────────────────────────────────────────────────────────────────── */
+/* Mirror the colour-coding used by Strava heart-rate zones, GitHub heat   */
+/* graph, thermal cameras: cool start → hot finish, communicating that     */
+/* each step layers more compute/generation intensity onto the previous.   */
+/* 5 stops (matplotlib "YlOrRd"-flavoured):                                */
+/*   1 #ffc94d golden yellow                                               */
+/*   2 #ffa83a amber                                                       */
+/*   3 #ff8638 warm orange                                                 */
+/*   4 #f96638 red-orange  (≈ v6 brand orange)                             */
+/*   5 #e0382c deep signal red  (climax)                                   */
+/* ════════════════════════════════════════════════════════════════════════ */
+
+.hero-pipeline {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 18px;
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  backdrop-filter: blur(10px);
+}
+
+.pl-step {
+  background: var(--glass-bg, rgba(255, 255, 255, 0.035));
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.08));
+  border-radius: 12px;
+  padding: 10px 16px 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: transform .25s ease, border-color .25s ease,
+              background .25s ease, box-shadow .25s ease;
+  position: relative;
+}
+.pl-step:hover { transform: translateY(-1px); }
+
+.pl-num {
+  width: 26px; height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-weight: 700;
+  font-size: 13px;
+  color: #0a0a0e;
+  flex-shrink: 0;
+  transition: box-shadow .25s ease, transform .25s ease;
+}
+.pl-lbl {
+  color: var(--txt-strong, #f5f5fa);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+}
+.pl-arrow {
+  font-size: 16px;
+  font-weight: 300;
+  user-select: none;
+  transition: color .25s ease;
+}
+
+/* ════════════════════════════════════════════════════════════════════════ */
+/* V6.1 · FORCE DARK MODE GLOBALLY                                          */
+/* ──────────────────────────────────────────────────────────────────────── */
+/* Earlier v5 / v6 rules were gated by @media (prefers-color-scheme: dark)  */
+/* so users on Mac/Windows light-mode saw the legacy v4 light palette       */
+/* (pink hero-tag, pink stepper dots) leaking through.  This block forces   */
+/* the page into dark appearance regardless of system preference and        */
+/* re-applies the orange-theme overrides UNCONDITIONALLY (no @media).      */
+/* The design is dark-only by intent — same approach as Linear, Vercel,    */
+/* Pitch, Arc.                                                             */
+/* ════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  color-scheme: dark;
+  /* Re-state the dark palette tokens at top level so any cascade that     */
+  /* references them gets the dark values regardless of @media match.      */
+  --bg-deep:        #07070b;
+  --bg-base:        #0a0a10;
+  --bg-elev1:       #11111a;
+  --bg-elev2:       #16161f;
+  --glass-bg:       rgba(255, 255, 255, 0.035);
+  --glass-bg-hi:    rgba(255, 255, 255, 0.06);
+  --glass-border:   rgba(255, 255, 255, 0.08);
+  --glass-border-hi:rgba(255, 255, 255, 0.16);
+  --txt-strong:     #f5f5fa;
+  --txt-base:       #c5c6d0;
+  --txt-mute:       #7a7c8a;
+  --txt-faint:      #4a4c5a;
+  --grad-pink:      #ff6a3d;
+  --grad-violet:    #ff8557;
+  --grad-cyan:      #ffb088;
+  --grad-cyan-hi:   #ffd0b0;
+  --grad-line:      linear-gradient(120deg, #ff6a3d 0%, #ff8a55 60%, #ffb088 100%);
+  --accent:         #ff6a3d;
+}
+
+html, body {
+  background: #07070b !important;
+  color: #c5c6d0 !important;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px) !important;
+  background-size: 24px 24px !important;
+  background-attachment: fixed !important;
+}
+
+/* Re-apply the ambient orbs unconditionally */
+body::before, body::after {
+  content: "";
+  position: fixed;
+  pointer-events: none;
+  z-index: 0;
+  width: 65vw;
+  height: 65vw;
+  border-radius: 50%;
+  filter: blur(80px);
+  mix-blend-mode: screen;
+}
+body::before {
+  top: -25vw; left: -20vw;
+  background: radial-gradient(circle at center,
+              rgba(50, 70, 100, 0.45) 0%,
+              rgba(50, 70, 100, 0) 60%) !important;
+  opacity: 0.45 !important;
+}
+body::after {
+  bottom: -30vw; right: -25vw;
+  background: radial-gradient(circle at center,
+              rgba(255, 106, 61, 0.30) 0%,
+              rgba(255, 106, 61, 0) 60%) !important;
+  opacity: 0.40 !important;
+}
+
+/* Header / hero / main always above the orb layer */
+header, .hero, main, nav#stepper { position: relative; z-index: 1; }
+
+/* ── Hero tag (the "MSC GENERATIVE AI FOR MEDIA · NCCA" pill) ─────────── */
+/* Was rendering pink-on-pink in light mode. Force orange-themed glass.   */
+.hero-tag {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 6px 14px !important;
+  font-size: 12px !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase !important;
+  color: #c5c6d0 !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  border-radius: 999px !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  margin-bottom: 24px !important;
+}
+.hero-tag::before {
+  content: "" !important;
+  width: 6px !important; height: 6px !important;
+  border-radius: 50% !important;
+  background: #ff6a3d !important;
+  box-shadow: 0 0 8px rgba(255, 106, 61, 0.85) !important;
+  animation: v5-pulse 2.4s ease-in-out infinite !important;
+}
+
+/* ── Hero title — always white strong, accent always orange ───────────── */
+.hero-title { color: #f5f5fa !important; }
+.hero-sub   { color: #c5c6d0 !important; }
+
+/* ── Stepper dots — 6-step yellow→deep-red heat ramp ──────────────────── */
+/* Same metaphor as hero-pipeline: each step owns a distinct colour on   */
+/* the thermal ramp, escalating toward the climax (Step 6 — Interact).   */
+/* CSS custom prop --heat is set per :nth-child, then active/done states */
+/* read it via color-mix so we never repeat hex literals.                */
+#stepper .step:nth-child(1) { --heat: #ffc94d; }   /* golden yellow  */
+#stepper .step:nth-child(2) { --heat: #ffa83a; }   /* amber          */
+#stepper .step:nth-child(3) { --heat: #ff8638; }   /* warm orange    */
+#stepper .step:nth-child(4) { --heat: #f96638; }   /* red-orange     */
+#stepper .step:nth-child(5) { --heat: #ec4a30; }   /* coral red      */
+#stepper .step:nth-child(6) { --heat: #d62820; }   /* deep red — climax */
+
+#stepper .step.active .dot {
+  background: var(--heat, #ff6a3d) !important;
+  color: #0a0a0e !important;
+  border-color: var(--heat, #ff6a3d) !important;
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--heat, #ff6a3d) 22%, transparent),
+    0 0 18px color-mix(in srgb, var(--heat, #ff6a3d) 38%, transparent) !important;
+}
+#stepper .step.active .lbl {
+  color: var(--heat, #ff6a3d) !important;
+}
+#stepper .step.done .dot {
+  background: color-mix(in srgb, var(--heat, #ff6a3d) 70%, transparent) !important;
+  border-color: color-mix(in srgb, var(--heat, #ff6a3d) 70%, transparent) !important;
+  color: #0a0a0e !important;
+}
+#stepper .step.done .lbl {
+  color: color-mix(in srgb, var(--heat, #ff6a3d) 80%, transparent) !important;
+}
+
+/* Fallback for browsers without color-mix (Safari < 16.4, Firefox < 113) */
+@supports not (color: color-mix(in srgb, red, blue)) {
+  #stepper .step.active .dot,
+  #stepper .step.done .dot {
+    background: var(--heat, #ff6a3d) !important;
+    border-color: var(--heat, #ff6a3d) !important;
+  }
+  #stepper .step.done .dot { opacity: 0.7; }
+  #stepper .step.active .lbl,
+  #stepper .step.done .lbl {
+    color: var(--heat, #ff6a3d) !important;
+  }
+}
+#stepper .step:not(.active):not(.done) .dot {
+  /* Opaque background that matches body so the connector line behind  */
+  /* the dot is properly occluded — fixes "线穿过 2-6 dot" bug.         */
+  background: #07070b !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  color: #c5c6d0 !important;
+  z-index: 2 !important;
+  position: relative;
+}
+#stepper .step:not(.active):not(.done) .lbl {
+  color: #7a7c8a !important;
+}
+/* Active and done dots also need to be opaque to occlude the line.    */
+#stepper .step.active .dot,
+#stepper .step.done .dot {
+  z-index: 2 !important;
+  position: relative;
+}
+/* Connector line — keep behind dots */
+#stepper ol::before {
+  z-index: 0 !important;
+  background: linear-gradient(90deg,
+    rgba(255, 255, 255, 0.10) 0%,
+    rgba(255, 255, 255, 0.18) 50%,
+    rgba(255, 255, 255, 0.10) 100%) !important;
+}
+
+/* ── Hero stat numbers (still need explicit override outside @media) ──── */
+.hero-stat-num {
+  background: none !important;
+  -webkit-background-clip: initial !important;
+  background-clip: initial !important;
+  -webkit-text-fill-color: #ff6a3d !important;
+  color: #ff6a3d !important;
+  text-shadow: 0 0 24px rgba(255, 106, 61, 0.18);
+}
+.hero-stat-lbl { color: #7a7c8a !important; }
+.hero-stat {
+  background: rgba(255, 255, 255, 0.035) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+}
+
+/* ── Stack pill highlight (CAPTION/DEPTH/STYLIZE/etc.) — orange ───────── */
+.stack-pill b {
+  background: none !important;
+  -webkit-text-fill-color: #ff8557 !important;
+  color: #ff8557 !important;
+}
+.stack-pill {
+  background: rgba(255, 255, 255, 0.035) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  color: #c5c6d0 !important;
+}
+
+/* ── Hero typography + layout (was @media dark only — now universal) ──── */
+/* These rules govern the visual structure of the hero, NOT colour, so    */
+/* they must apply in both light- and dark-system-mode for the design to  */
+/* render the same.  In light mode the page is forced dark above; without */
+/* these rules the 4 stat cards stretch to full row width (broken).       */
+.hero {
+  padding: 72px 24px 48px !important;
+  position: relative;
+  z-index: 1;
+}
+.hero-title {
+  font-size: clamp(48px, 7vw, 88px) !important;
+  line-height: 1.02 !important;
+  letter-spacing: -0.035em !important;
+  font-weight: 700 !important;
+  margin: 0 0 24px 0 !important;
+}
+.hero-sub {
+  font-size: 18px !important;
+  line-height: 1.6 !important;
+  max-width: 720px;
+  margin-bottom: 36px !important;
+  /* Honour the &#10; (literal \n) inside the data-typewriter string so the */
+  /* lead sentence "A single-image indoor scene editor." sits on its own   */
+  /* line and the workflow flow gets line 2.  pre-line collapses runs of   */
+  /* spaces but preserves explicit newlines.                                */
+  white-space: pre-line !important;
+}
+
+/* 4-column grid — the missing fix from the light-mode bug report.
+   No max-width — let it span the full hero-inner width so the right
+   edge aligns with the stack pills, pipeline, and example strip below. */
+.hero-stats {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 12px !important;
+  margin: 32px 0 32px 0 !important;
+  width: 100% !important;
+  max-width: none !important;
+}
+.hero-stat {
+  border-radius: 14px !important;
+  padding: 18px 18px 16px !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  position: relative;
+  overflow: hidden;
+  transition: border-color .25s ease, transform .25s ease;
+}
+.hero-stat:hover {
+  border-color: rgba(255, 255, 255, 0.18) !important;
+  transform: translateY(-2px);
+}
+.hero-stat-num {
+  display: block !important;
+  font-family: 'JetBrains Mono', ui-monospace, monospace !important;
+  font-size: 32px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  letter-spacing: -0.02em !important;
+}
+.hero-stat-lbl {
+  display: block !important;
+  margin-top: 8px !important;
+  font-size: 12px !important;
+  letter-spacing: 0.06em !important;
+  text-transform: uppercase !important;
+}
+@media (max-width: 720px) {
+  .hero-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+/* Hero stack — outer container spacing (was inside @media too) */
+.hero-stack {
+  margin-bottom: 28px !important;
+}
+
+/* ── Uniform width for all hero sections — fixes "参差不齐" right edge ── */
+/* All sub-sections inside hero-inner now share the same width so the    */
+/* right edges form a clean vertical line (hero-stats / hero-stack /     */
+/* hero-pipeline / hero-examples).  hero-inner itself is the canonical   */
+/* container — we widen its cap so 5 example images breathe.             */
+.hero-inner {
+  width: 100% !important;
+  max-width: 1180px !important;
+  margin: 0 auto;
+}
+.hero-stats,
+.hero-stack,
+.hero-pipeline,
+.hero-examples,
+.hero-examples-strip {
+  width: 100% !important;
+  max-width: none !important;
+  box-sizing: border-box;
+}
+/* Pipeline keeps its 3×6 = 5-step layout but stretches to the same width */
+.hero-pipeline {
+  justify-content: space-between;
+}
+/* Example scenes strip — 5 images, equal-width grid */
+.hero-examples-strip {
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  gap: 12px !important;
+}
+.hero-examples-strip img {
+  width: 100% !important;
+  height: 100% !important;
+  aspect-ratio: 1 / 1 !important;
+  object-fit: cover !important;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+@media (max-width: 720px) {
+  .hero-examples-strip { grid-template-columns: repeat(3, 1fr) !important; }
+}
+@media (max-width: 480px) {
+  .hero-examples-strip { grid-template-columns: repeat(2, 1fr) !important; }
+}
+
+/* CTA hint text under the button */
+.hero-cta {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.hero-cta-hint {
+  color: #7a7c8a !important;
+  font-size: 13px;
+}
+
+/* ── Stack pill grid: enforce equal-width 3×3 (responsive 2×4 / 1×9) ──── */
+/* No max-width here either — let the grid fill parent so the right edge */
+/* aligns with hero-stats above and hero-pipeline / examples strip below. */
+.hero-stack {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 12px !important;
+  width: 100% !important;
+  max-width: none !important;
+  align-items: stretch !important;
+}
+.hero-stack .stack-pill {
+  width: 100% !important;
+  min-width: 0 !important;
+  /* Vertical layout inside each cell: orange label on top, model list  */
+  /* below.  flex column + center keeps short cards visually balanced   */
+  /* with two-line cards (e.g. STYLIZE: "Realistic Vision V5.1 + ...").  */
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  padding: 14px 18px !important;
+  border-radius: 14px !important;
+  /* Allow text to wrap inside each fixed-width cell */
+  white-space: normal !important;
+  word-break: normal;
+  overflow-wrap: break-word;
+  line-height: 1.45;
+}
+.hero-stack .stack-pill b {
+  display: block;
+  margin: 0 0 6px 0 !important;
+  font-size: 11px !important;
+  letter-spacing: 0.10em !important;
+  text-transform: uppercase !important;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-weight: 600 !important;
+}
+
+/* Responsive: 720px → 2 cols, 480px → 1 col */
+@media (max-width: 720px) {
+  .hero-stack {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+@media (max-width: 480px) {
+  .hero-stack {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* ── Stack pills are now clickable (button) — affordance + hover state ── */
+button.stack-pill {
+  cursor: pointer !important;
+  font: inherit !important;
+  text-align: left !important;
+  outline: none !important;
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+}
+button.stack-pill:hover {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border-color: rgba(255, 106, 61, 0.30) !important;
+  transform: translateY(-1px);
+}
+button.stack-pill:focus-visible {
+  border-color: rgba(255, 106, 61, 0.55) !important;
+  box-shadow: 0 0 0 2px rgba(255, 106, 61, 0.22) !important;
+}
+/* Tiny "click for source" affordance — top-right corner ↗ icon */
+button.stack-pill::after {
+  content: "↗";
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.25);
+  transition: color .2s ease, transform .2s ease;
+  font-family: ui-monospace, monospace;
+  pointer-events: none;
+}
+button.stack-pill:hover::after {
+  color: #ff8557;
+  transform: translate(2px, -2px);
+}
+
+/* ── Paper popover ────────────────────────────────────────────────────── */
+.stack-pill-popover {
+  position: absolute;
+  z-index: 10000;
+  background: rgba(15, 15, 22, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  padding: 6px;
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  box-shadow:
+    0 16px 48px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+  opacity: 0;
+  transform: translateY(-6px) scale(0.98);
+  transform-origin: top left;
+  transition:
+    opacity .18s cubic-bezier(.2,.8,.2,1),
+    transform .18s cubic-bezier(.2,.8,.2,1);
+  pointer-events: none;
+  max-width: min(420px, 92vw);
+}
+.stack-pill-popover.is-open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.popover-row {
+  padding: 10px 12px 12px;
+  border-radius: 10px;
+}
+.popover-row + .popover-row {
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  margin-top: 4px;
+  padding-top: 14px;
+}
+.popover-row-name {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 12px;
+  color: #ff8557;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  margin-bottom: 8px;
+  text-transform: none;
+}
+.popover-row-links {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.popover-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  font-size: 13px;
+  color: #c5c6d0;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 8px;
+  text-decoration: none;
+  transition: background .15s ease, border-color .15s ease, color .15s ease, transform .15s ease;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.popover-link:hover {
+  background: rgba(255, 106, 61, 0.10);
+  border-color: rgba(255, 106, 61, 0.40);
+  color: #ffaa80;
+  transform: translateY(-1px);
+}
+.popover-link svg {
+  flex-shrink: 0;
+}
+.popover-link.disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  font-style: italic;
+}
+.popover-link.disabled:hover {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.10);
+  color: #c5c6d0;
+  transform: none;
+}
+
+/* ── Arrow pointer (CSS triangle from popover → trigger) ──────────────── */
+.popover-arrow {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+.stack-pill-popover[data-placement="below"] .popover-arrow {
+  top: -7px;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-bottom: 7px solid rgba(15, 15, 22, 0.94);
+  filter: drop-shadow(0 -1px 0 rgba(255, 255, 255, 0.10));
+}
+.stack-pill-popover[data-placement="above"] .popover-arrow {
+  bottom: -7px;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-top: 7px solid rgba(15, 15, 22, 0.94);
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.10));
+}
+
+/* ── Active state — open trigger gets orange edge highlight ───────────── */
+.stack-pill.is-popover-open,
+.hero-stat.is-popover-open {
+  background: rgba(255, 106, 61, 0.08) !important;
+  border-color: rgba(255, 106, 61, 0.45) !important;
+  box-shadow: 0 0 0 1px rgba(255, 106, 61, 0.30) inset,
+              0 8px 24px rgba(255, 106, 61, 0.12) !important;
+}
+.stack-pill.is-popover-open::after {
+  color: #ff6a3d !important;
+  transform: rotate(45deg) translate(2px, -2px) !important;
+}
+
+/* ── Hero stat: clickable button affordance ───────────────────────────── */
+button.hero-stat {
+  cursor: pointer !important;
+  text-align: left !important;
+  font: inherit !important;
+  outline: none !important;
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  display: flex !important;
+  flex-direction: column;
+  justify-content: center;
+}
+button.hero-stat:focus-visible {
+  border-color: rgba(255, 106, 61, 0.55) !important;
+  box-shadow: 0 0 0 2px rgba(255, 106, 61, 0.22) !important;
+}
+.hero-stat-cue {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.22);
+  font-family: ui-monospace, monospace;
+  transition: color .2s ease, transform .2s ease;
+  pointer-events: none;
+}
+button.hero-stat:hover .hero-stat-cue {
+  color: #ff8557;
+  transform: translate(2px, -2px);
+}
+button.hero-stat.is-popover-open .hero-stat-cue {
+  color: #ff6a3d;
+  transform: rotate(135deg);   /* ↗ → ↙ — visual cue: now closes */
+}
+
+/* ── Stat-popover specific styling (different rows than paper-popover) ── */
+.stack-pill-popover.stat-popover {
+  max-width: min(440px, 92vw);
+  padding: 4px;
+}
+.popover-header {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+  color: #ff8557;
+  font-weight: 600;
+  padding: 10px 14px 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  margin-bottom: 4px;
+}
+.popover-stat-row {
+  padding: 10px 14px;
+  border-radius: 8px;
+  cursor: default;
+  transition: background .15s ease;
+}
+.popover-stat-row:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+.popover-stat-name {
+  font-size: 13px;
+  color: #f5f5fa;
+  font-weight: 500;
+  margin-bottom: 4px;
+}
+.popover-stat-detail {
+  font-size: 12px;
+  color: #9a9ca8;
+  line-height: 1.45;
+}
+
+/* ── Brush cursor — circle outline that follows mouse on overlay-canvas ── */
+#brush-cursor {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 50%;
+  border: 2px dashed #ff6a3d;
+  background: rgba(255, 106, 61, 0.10);
+  transform: translate(-50%, -50%);
+  transition: opacity .12s ease;
+  z-index: 12;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4);
+}
+#brush-cursor[data-mode="remove"] {
+  border-color: #ff6a6a;
+  background: rgba(255, 106, 106, 0.10);
+}
+#brush-cursor[data-mode="remove"]::before,
+#brush-cursor[data-mode="remove"]::after {
+  content: "";
+  position: absolute;
+  top: 50%; left: 50%;
+  width: 50%; height: 2px;
+  background: #ff6a6a;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+#brush-cursor[data-mode="remove"]::after {
+  transform: translate(-50%, -50%) rotate(-45deg);
+}
+#brush-cursor.hidden { opacity: 0; }
+#brush-cursor:not(.hidden) { opacity: 1; }
+
+/* ── Brush size slider row ──────────────────────────────────────────── */
+.brush-size-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 4px 0;
+  padding: 6px 0;
+  font-size: 12px;
+  color: #9a9ca8;
+}
+.brush-size-row label {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #ff8557;
+  font-weight: 600;
+  min-width: 50px;
+}
+.brush-size-row input[type="range"] {
+  flex: 1;
+  max-width: 240px;
+  accent-color: #ff6a3d;
+}
+.brush-size-row .readout {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 12px;
+  color: #c5c6d0;
+  min-width: 60px;
+}
+
+/* ── Lift preview thumbnail (what TripoSR will receive) ──────────────── */
+.lift-preview {
+  margin-top: 10px;
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+}
+.lift-preview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.lift-preview-title {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #ff8557;
+  font-weight: 600;
+}
+.lift-preview-meta {
+  font-size: 11px;
+  color: #7a7c8a;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+}
+#lift-preview-canvas {
+  display: block;
+  width: 100%;
+  max-width: 240px;
+  margin: 0 auto;
+  background:
+    linear-gradient(45deg, #1a1a23 25%, transparent 25%),
+    linear-gradient(-45deg, #1a1a23 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #1a1a23 75%),
+    linear-gradient(-45deg, transparent 75%, #1a1a23 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* ── Quality recommendation hint (TripoSR soft-object failure mode) ──── */
+.quality-hint {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  margin: 8px 0;
+  background: linear-gradient(90deg,
+              rgba(255, 106, 61, 0.10) 0%,
+              rgba(255, 106, 61, 0.04) 100%);
+  border: 1px solid rgba(255, 106, 61, 0.30);
+  border-radius: 12px;
+  font-size: 13px;
+  color: #c5c6d0;
+  flex-wrap: wrap;
+}
+.quality-hint .qh-icon {
+  font-size: 18px;
+  flex-shrink: 0;
+}
+.quality-hint .qh-text {
+  flex: 1;
+  min-width: 200px;
+  line-height: 1.5;
+}
+.quality-hint .qh-text strong {
+  color: #ff8557;
+  font-weight: 600;
+}
+.quality-hint .qh-cta {
+  flex-shrink: 0;
+  font-size: 12px !important;
+  padding: 6px 12px !important;
+}
+
+/* ── Silent-fallback warning (Best Quality → TripoSR fallback) ────────── */
+.fallback-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  margin: 10px 0;
+  background: linear-gradient(90deg,
+              rgba(255, 200, 80, 0.08) 0%,
+              rgba(255, 200, 80, 0.03) 100%);
+  border: 1px solid rgba(255, 200, 80, 0.30);
+  border-radius: 12px;
+  font-size: 13px;
+  color: #c5c6d0;
+}
+.fallback-banner.hidden { display: none; }
+.fallback-banner .fb-icon {
+  font-size: 18px;
+  flex-shrink: 0;
+  color: #ffd060;
+}
+.fallback-banner .fb-text {
+  flex: 1;
+  line-height: 1.6;
+}
+.fallback-banner .fb-text strong {
+  color: #ffd060;
+  font-weight: 600;
+}
+.fallback-banner code {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 4px;
+  padding: 1px 6px;
+  color: #ff8557;
+}
+
+/* ── Classify override panel — free-text label input + dropdown ────────── */
+.classify-override {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  margin-top: 8px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+}
+.classify-override .hint {
+  font-size: 12px;
+  color: #9a9ca8;
+  margin-bottom: 4px;
+}
+.classify-override-input {
+  width: 100% !important;
+  padding: 10px 14px !important;
+  font-size: 14px !important;
+  color: #f5f5fa !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 8px !important;
+  font-family: inherit !important;
+  outline: none !important;
+  transition: border-color .2s ease, background .2s ease;
+  margin-bottom: 4px;
+}
+.classify-override-input:focus {
+  border-color: rgba(255, 106, 61, 0.55) !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  box-shadow: 0 0 0 3px rgba(255, 106, 61, 0.15) !important;
+}
+.classify-override-input::placeholder {
+  color: rgba(255, 255, 255, 0.30);
+  font-style: italic;
+}
+#classify-override-select {
+  width: 100% !important;
+  padding: 10px 14px !important;
+  font-size: 14px !important;
+  color: #f5f5fa !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 8px !important;
+  margin-bottom: 4px;
+  cursor: pointer;
+}
+.classify-override-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+/* ── Replace mode panel — explicit 3-step flow + Generate button ──────── */
+#replace-row {
+  display: flex !important;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  margin: 12px 0 16px 0;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+}
+.replace-flow-hint {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: #9a9ca8;
+}
+.replace-flow-hint .step-pip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+.replace-flow-hint .step-pip b {
+  display: grid;
+  place-items: center;
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  background: rgba(255, 106, 61, 0.15);
+  color: #ff8557;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 700;
+}
+.replace-inputs {
+  display: grid;
+  grid-template-columns: 2fr 1fr auto;
+  gap: 10px;
+  align-items: center;
+}
+@media (max-width: 720px) {
+  .replace-inputs { grid-template-columns: 1fr; }
+}
+.replace-inputs input[type="text"] {
+  padding: 10px 14px !important;
+  font-size: 14px !important;
+  color: #f5f5fa !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 10px !important;
+  font-family: inherit !important;
+  outline: none !important;
+  transition: border-color .2s ease, background .2s ease, box-shadow .2s ease;
+  min-width: 0;
+  width: 100% !important;
+  max-width: none !important;
+}
+.replace-inputs input[type="text"]:focus {
+  border-color: rgba(255, 106, 61, 0.55) !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  box-shadow: 0 0 0 3px rgba(255, 106, 61, 0.15) !important;
+}
+.replace-inputs input[type="text"]::placeholder {
+  color: rgba(255, 255, 255, 0.32);
+  font-style: italic;
+}
+#replace-generate-btn {
+  white-space: nowrap;
+  padding: 10px 18px !important;
+  font-weight: 600 !important;
+  background: linear-gradient(135deg, #ff6a3d 0%, #ff8557 100%) !important;
+  color: #0a0a0e !important;
+  border: none !important;
+  border-radius: 10px !important;
+  cursor: pointer;
+  font-size: 14px !important;
+  box-shadow:
+    0 4px 12px rgba(255, 106, 61, 0.25),
+    0 0 0 1px rgba(255, 255, 255, 0.10) inset !important;
+  transition: transform .15s ease, box-shadow .2s ease;
+}
+#replace-generate-btn:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    0 6px 20px rgba(255, 106, 61, 0.35),
+    0 0 0 1px rgba(255, 255, 255, 0.18) inset !important;
+}
+#replace-generate-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+.replace-status {
+  font-size: 13px;
+  color: #9a9ca8;
+  padding-top: 4px;
+}
+.replace-status strong {
+  color: #ff8557;
+  font-weight: 600;
+}
+.replace-status .error {
+  color: #ff6a6a;
+  font-weight: 500;
+}
+
+/* ── Mask coverage warnings (small/tiny → AI SR fires) ────────────────── */
+#gran-readout.small-mask {
+  color: #ffb088 !important;
+}
+#gran-readout.tiny-mask {
+  color: #ff6a6a !important;
+  font-weight: 600;
+}
+
+/* ── Stretch row (viewer-side perspective foreshortening fix) ──────────── */
+.stretch-row {
+  margin-top: 12px;
+  padding: 14px 16px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+}
+.stretch-row-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.stretch-title {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 12px;
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+  color: #ff8557;
+  font-weight: 600;
+}
+.stretch-grid {
+  display: grid;
+  gap: 8px;
+}
+.stretch-axis {
+  display: grid;
+  grid-template-columns: 24px 1fr 60px;
+  gap: 12px;
+  align-items: center;
+}
+.stretch-axis-name {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 13px;
+  font-weight: 600;
+  color: #c5c6d0;
+  text-align: center;
+}
+.stretch-axis input[type="range"] {
+  width: 100%;
+  accent-color: #ff6a3d;
+}
+.stretch-axis-val {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 12px;
+  color: #ff8557;
+  text-align: right;
+}
+.stretch-help {
+  margin-top: 10px;
+  color: #7a7c8a;
+  font-size: 12px;
+}
+#stretch-reset {
+  font-size: 11px !important;
+  padding: 4px 10px !important;
+  border-radius: 6px !important;
+}
+
+/* ── Hero title accent (orange in both modes) ─────────────────────────── */
+.hero-title-accent {
+  background: linear-gradient(120deg, #ff6a3d 0%, #ff9870 100%) !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+  color: transparent !important;
+}
+
+/* ── CTA primary button — orange ──────────────────────────────────────── */
+.hero-btn-primary {
+  background: linear-gradient(135deg, #ff6a3d 0%, #ff8557 60%, #ffa070 100%) !important;
+  color: #0a0a0e !important;
+  border: none !important;
+  box-shadow:
+    0 8px 24px rgba(255, 106, 61, 0.28),
+    0 0 0 1px rgba(255, 255, 255, 0.10) inset !important;
+}
+
+/* ── Typewriter caret — orange ────────────────────────────────────────── */
+.hero-sub[data-typewriter]::after { color: #ff6a3d !important; }
+
+/* ── Header band — dark ───────────────────────────────────────────────── */
+header {
+  background: rgba(8, 8, 14, 0.7) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+  color: #c5c6d0 !important;
+}
+header h1 { color: #f5f5fa !important; }
+header p, .header-meta, .header-meta a, .meta-link { color: #7a7c8a !important; }
+.meta-link:hover { color: #ff6a3d !important; }
+#device-tag {
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  color: #c5c6d0 !important;
+}
+
+/* ── Step 1 · Golden Yellow ───────────────────────────────────────────── */
+.hero-pipeline .pl-step:nth-of-type(1) .pl-num {
+  background: #ffc94d;
+  box-shadow: 0 0 0 4px rgba(255, 201, 77, 0.10),
+              0 0 12px rgba(255, 201, 77, 0.18);
+}
+.hero-pipeline .pl-step:nth-of-type(1):hover {
+  border-color: rgba(255, 201, 77, 0.45);
+  box-shadow: 0 8px 24px rgba(255, 201, 77, 0.12);
+}
+
+/* ── Step 2 · Amber ───────────────────────────────────────────────────── */
+.hero-pipeline .pl-step:nth-of-type(2) .pl-num {
+  background: #ffa83a;
+  box-shadow: 0 0 0 4px rgba(255, 168, 58, 0.10),
+              0 0 14px rgba(255, 168, 58, 0.20);
+}
+.hero-pipeline .pl-step:nth-of-type(2):hover {
+  border-color: rgba(255, 168, 58, 0.45);
+  box-shadow: 0 8px 24px rgba(255, 168, 58, 0.14);
+}
+
+/* ── Step 3 · Warm Orange ─────────────────────────────────────────────── */
+.hero-pipeline .pl-step:nth-of-type(3) .pl-num {
+  background: #ff8638;
+  box-shadow: 0 0 0 4px rgba(255, 134, 56, 0.12),
+              0 0 16px rgba(255, 134, 56, 0.22);
+}
+.hero-pipeline .pl-step:nth-of-type(3):hover {
+  border-color: rgba(255, 134, 56, 0.45);
+  box-shadow: 0 8px 24px rgba(255, 134, 56, 0.16);
+}
+
+/* ── Step 4 · Red-Orange (≈ v6 brand) ─────────────────────────────────── */
+.hero-pipeline .pl-step:nth-of-type(4) .pl-num {
+  background: #f96638;
+  box-shadow: 0 0 0 4px rgba(249, 102, 56, 0.14),
+              0 0 18px rgba(249, 102, 56, 0.26);
+}
+.hero-pipeline .pl-step:nth-of-type(4):hover {
+  border-color: rgba(249, 102, 56, 0.5);
+  box-shadow: 0 8px 24px rgba(249, 102, 56, 0.18);
+}
+
+/* ── Step 5 · Deep Red — climax, final emphasis ───────────────────────── */
+.hero-pipeline .pl-step.pl-final {
+  background: linear-gradient(135deg,
+              rgba(224, 56, 44, 0.10) 0%,
+              rgba(224, 56, 44, 0.04) 100%) !important;
+  border-color: rgba(224, 56, 44, 0.32) !important;
+}
+.hero-pipeline .pl-step.pl-final .pl-num,
+.hero-pipeline .pl-step:nth-of-type(5) .pl-num {
+  background: #e0382c;
+  color: #ffffff;
+  box-shadow: 0 0 0 4px rgba(224, 56, 44, 0.20),
+              0 0 24px rgba(224, 56, 44, 0.50);
+  animation: v6-final-pulse 2.6s ease-in-out infinite;
+}
+.hero-pipeline .pl-step.pl-final .pl-lbl {
+  color: #ff7064;
+  font-weight: 600;
+}
+.hero-pipeline .pl-step.pl-final:hover {
+  border-color: rgba(224, 56, 44, 0.55) !important;
+  box-shadow: 0 12px 32px rgba(224, 56, 44, 0.22),
+              0 0 0 1px rgba(224, 56, 44, 0.4);
+}
+@keyframes v6-final-pulse {
+  0%, 100% { box-shadow: 0 0 0 4px rgba(224, 56, 44, 0.20),
+                          0 0 24px rgba(224, 56, 44, 0.50); }
+  50%      { box-shadow: 0 0 0 6px rgba(224, 56, 44, 0.28),
+                          0 0 36px rgba(224, 56, 44, 0.75); }
+}
+
+/* ── Arrows brighten as they approach the climax ──────────────────────── */
+.hero-pipeline > .pl-arrow:nth-of-type(1) { color: rgba(255, 168, 58, 0.50); }
+.hero-pipeline > .pl-arrow:nth-of-type(2) { color: rgba(255, 134, 56, 0.62); }
+.hero-pipeline > .pl-arrow:nth-of-type(3) { color: rgba(249, 102, 56, 0.78); }
+.hero-pipeline > .pl-arrow:nth-of-type(4) { color: rgba(224, 56, 44, 0.92); }
+
+/* Reduce-motion: kill the climax pulse */
+@media (prefers-reduced-motion: reduce) {
+  .hero-pipeline .pl-step.pl-final .pl-num,
+  .hero-pipeline .pl-step:nth-of-type(5) .pl-num {
+    animation: none !important;
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════════════ */
+/* PIPELINE V2 · Neutral steps, coloured arrows only                       */
+/* ──────────────────────────────────────────────────────────────────────── */
+/* Refinement on user request: the heat ramp is too noisy when applied to */
+/* steps + arrows simultaneously.  Move the thermal narrative purely to    */
+/* the 4 connecting arrows; let the 5 steps read as flat neutral chips so */
+/* the eye reads them as equal stations and follows the warming arrows    */
+/* between them as the journey signal.                                    */
+/* ════════════════════════════════════════════════════════════════════════ */
+
+/* Reset ALL step number circles to a neutral white-on-grey treatment.   */
+/* Override every :nth-of-type rule above with high-specificity selector. */
+.hero-pipeline .pl-step .pl-num,
+.hero-pipeline .pl-step:nth-of-type(1) .pl-num,
+.hero-pipeline .pl-step:nth-of-type(2) .pl-num,
+.hero-pipeline .pl-step:nth-of-type(3) .pl-num,
+.hero-pipeline .pl-step:nth-of-type(4) .pl-num,
+.hero-pipeline .pl-step:nth-of-type(5) .pl-num,
+.hero-pipeline .pl-step.pl-final .pl-num {
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #f5f5fa !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  box-shadow: none !important;
+  animation: none !important;
+}
+
+/* Final step pill — strip the red gradient background + border + label.  */
+.hero-pipeline .pl-step.pl-final {
+  background: var(--glass-bg, rgba(255, 255, 255, 0.035)) !important;
+  border-color: var(--glass-border, rgba(255, 255, 255, 0.08)) !important;
+}
+.hero-pipeline .pl-step.pl-final .pl-lbl,
+.hero-pipeline .pl-step:nth-of-type(5) .pl-lbl {
+  color: var(--txt-strong, #f5f5fa) !important;
+  font-weight: 500 !important;
+}
+
+/* Hover — reset all per-step coloured halos to a single neutral glow.    */
+.hero-pipeline .pl-step:nth-of-type(1):hover,
+.hero-pipeline .pl-step:nth-of-type(2):hover,
+.hero-pipeline .pl-step:nth-of-type(3):hover,
+.hero-pipeline .pl-step:nth-of-type(4):hover,
+.hero-pipeline .pl-step:nth-of-type(5):hover,
+.hero-pipeline .pl-step.pl-final:hover {
+  border-color: rgba(255, 255, 255, 0.20) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35) !important;
+}
+
+/* Arrows — KEEP the thermal yellow→red ramp.  Re-stating here to ensure  */
+/* the per-arrow colours win against any subsequent generic rule.        */
+.hero-pipeline > .pl-arrow:nth-of-type(1) { color: rgba(255, 168, 58, 0.65) !important; }
+.hero-pipeline > .pl-arrow:nth-of-type(2) { color: rgba(255, 134, 56, 0.78) !important; }
+.hero-pipeline > .pl-arrow:nth-of-type(3) { color: rgba(249, 102, 56, 0.88) !important; }
+.hero-pipeline > .pl-arrow:nth-of-type(4) { color: rgba(224, 56, 44, 0.98) !important; }
