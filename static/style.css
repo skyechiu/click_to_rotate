@@ -2641,8 +2641,7 @@ textarea:focus-visible {
 /* V6 · MONO + SIGNAL ORANGE (filmic) — overrides v5 pink/violet/cyan rainbow */
 /* ──────────────────────────────────────────────────────────────────────── */
 /* Single-hue orange story (#ff6a3d core, #ff8557 mid, #ffb088 highlight),  */
-/* cool steel-blue counter-orb, monochrome text hierarchy. Reads "胶片调色  */
-/* 台 / Arri colour science" rather than "2019 SaaS landing page".          */
+/* cool steel-blue counter-orb, monochrome text hierarchy. Reads "film grading suite / Arri colour science" rather than "2019 SaaS landing page".          */
 /* All overrides via !important to selectively beat the v5 layer above.    */
 /* ════════════════════════════════════════════════════════════════════════ */
 
@@ -3051,7 +3050,7 @@ header, .hero, main, nav#stepper { position: relative; z-index: 1; }
 }
 #stepper .step:not(.active):not(.done) .dot {
   /* Opaque background that matches body so the connector line behind  */
-  /* the dot is properly occluded — fixes "线穿过 2-6 dot" bug.         */
+  /* the dot is properly occluded — fixes "line crosses 2-6 dot" bug.         */
   background: #07070b !important;
   border: 1px solid rgba(255, 255, 255, 0.22) !important;
   color: #c5c6d0 !important;
@@ -3182,7 +3181,7 @@ header, .hero, main, nav#stepper { position: relative; z-index: 1; }
   margin-bottom: 28px !important;
 }
 
-/* ── Uniform width for all hero sections — fixes "参差不齐" right edge ── */
+/* ── Uniform width for all hero sections — fixes ragged right edge ── */
 /* All sub-sections inside hero-inner now share the same width so the    */
 /* right edges form a clean vertical line (hero-stats / hero-stack /     */
 /* hero-pipeline / hero-examples).  hero-inner itself is the canonical   */

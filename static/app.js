@@ -30,7 +30,7 @@ const state = {
   // new mask is selected (each click → fresh classification round).
   manualCategory: null,
   // Free-text object label — user types something specific like
-  // "台灯灯罩" (lamp shade) or "chair backrest", which is passed to the
+  // "lamp shade" or "chair backrest", which is passed to the
   // 3D-lift backend as the caption.  More informative than the whole-
   // scene caption when only one object is being lifted.
   manualLabel: null,
@@ -786,11 +786,11 @@ async function handleFile(file) {
     console.error('[upload] failed:', detail);
     if (drop) {
       drop.innerHTML =
-        `<span class="hint error">Upload failed 上传失败</span>` +
+        `<span class="hint error">Upload failed</span>` +
         `<div class="hint" style="margin-top:8px;max-width:560px;` +
         `font-size:0.85em;opacity:0.8">${detail}</div>` +
         `<button type="button" class="ghost" style="margin-top:8px"` +
-        ` onclick="document.getElementById('file-input').click()">Try again 重试</button>`;
+        ` onclick="document.getElementById('file-input').click()">Try again</button>`;
     }
     return;
   }
@@ -2317,7 +2317,7 @@ function openConfirmPanel() {
     `  <span class="confirm-obj-label">Object:</span>` +
     `  <input type="text" id="confirm-obj-input"` +
     `         class="confirm-obj-input" value="${initialLabel.replace(/"/g, '&quot;')}"` +
-    `         placeholder="e.g. 台灯灯罩, chair backrest"` +
+    `         placeholder="e.g. lamp shade, chair backrest"` +
     `         autocomplete="off" spellcheck="false">` +
     (lvl ? `  <span class="confirm-obj-meta">${lvl.n_pixels.toLocaleString()} px · ${(lvl.coverage*100).toFixed(1)}%</span>` : '') +
     `</div>` +
@@ -2679,7 +2679,7 @@ async function onLift(forceQuality = null) {
         // server skips CLIP and reads ROUTING_TABLE[manual_category]
         // directly, fixing things like "lampshade classified as notebook".
         manual_category: state.manualCategory || null,
-        // Free-text object name typed by user (e.g. "台灯灯罩").  Server
+        // Free-text object name typed by user (e.g. "lamp shade").  Server
         // forwards it to TripoSR / InstantMesh as the lift caption when
         // present — more accurate than the whole-scene caption for a
         // single-object lift.

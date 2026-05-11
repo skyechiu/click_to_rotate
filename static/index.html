@@ -482,7 +482,7 @@ Upload one photo → apply 53 photoreal styles → click any object → lift it 
                Populated by app.js from the /api/classify response. -->
           <div id="classify-override" class="classify-override hidden">
             <!-- Free-text label: lets user type the specific object name
-                 ("台灯灯罩", "chair backrest", "embroidered pillow",
+                 ("lamp shade", "chair backrest", "embroidered pillow",
                  etc.) instead of just picking a broad category.  This
                  string is passed to InstantMesh / TripoSR as the lift
                  caption so the 3D backend gets a more accurate semantic
@@ -490,7 +490,7 @@ Upload one photo → apply 53 photoreal styles → click any object → lift it 
             <label for="classify-override-label" class="hint">Specific object (optional, more accurate than category):</label>
             <input type="text" id="classify-override-label"
                    class="classify-override-input"
-                   placeholder="e.g. 台灯灯罩, chair backrest, embroidered pillow"
+                   placeholder="e.g. lamp shade, chair backrest, embroidered pillow"
                    autocomplete="off"
                    spellcheck="false">
             <label for="classify-override-select" class="hint" style="margin-top:8px">Routing category (decides flat vs 3D, quality, ETA):</label>

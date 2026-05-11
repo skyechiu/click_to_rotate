@@ -1,16 +1,16 @@
 """
 pipeline/matte_refine.py
 ========================
-Combined fix for "不变形" and "毛边".
+Combined fix for "no-deformation" and "jagged-edges".
 
 Both failure modes share one root cause: SAM2 returns a **hard binary
 mask** that downstream stages (object isolate, 3DGS lift, harmonize
 composite) all consume as-is.  Hard binary boundaries cause:
 
-  * 毛边 (jagged edges) — pixel-level aliasing along the silhouette.
+  * jagged edges — pixel-level aliasing along the silhouette.
     Visible in the stylized output, in the lifted .splat, and in the
     final harmonize composite.
-  * 不变形 (deformation) — when the lifted 3DGS rotates, hard boundaries
+  * no-deformation (deformation under rotation) — when the lifted 3DGS rotates, hard boundaries
     create a "shrink-wrapped eggshell" appearance because edge Gaussians
     are full-opacity squares with no anti-aliased falloff.
 

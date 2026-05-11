@@ -3,7 +3,7 @@ pipeline/erase.py
 =================
 Stage ⑥(b) — object removal with auto-fill.
 
-Same paradigm as 醒图 / iPhone Clean Up / Photoshop Generative Remove:
+Same paradigm as iPhone Clean Up / Photoshop Generative Remove:
 user clicks an object → SAM2 mask → SD-Inpaint fills the hole with what
 should "plausibly be behind the object".
 

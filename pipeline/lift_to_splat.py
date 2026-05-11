@@ -95,7 +95,7 @@ def lift_to_splat(
             logger.debug("auto_planarize_depth skipped (%s)", e)
 
     # Use the matting-refined alpha so per-Gaussian opacity carries the
-    # anti-aliased silhouette into the .splat (fixes 毛边 / 鸡蛋壳).
+    # anti-aliased silhouette into the .splat (fixes jagged edges / eggshell).
     front_pts, front_cols, front_op = _backproject_with_alpha(
         rgb, front_depth, alpha
     )
@@ -355,7 +355,7 @@ def write_splat(path: Path | str, points: np.ndarray, colors: np.ndarray,
     ``opacity`` (uint8 per point, optional) — when supplied, sets the
     .splat alpha channel from the matting matte so silhouette pixels
     render as semi-transparent Gaussians.  This is the per-Gaussian
-    anti-alias that fixes "毛边" in the 3D viewer.
+    anti-alias that fixes "jagged edges" in the 3D viewer.
     """
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)

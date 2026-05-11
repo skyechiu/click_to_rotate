@@ -58,9 +58,11 @@ SkyeChiu_MSc_GenAI_Submission_2026/
 dist/
 experiments/
 
-# Internal drafts and progress decks (kept private)
-演讲稿*.md
-演讲稿*.docx
-项目报告*.md
+# Internal drafts, progress decks, handoff docs (kept private)
 *.pptx
-HANDOFF_TO_SCHOOL_CLAUDE.md
+*.docx
+HANDOFF*.md
+draft_*.md
+internal_*.md
+presentation_*.md
+project_report_*.md

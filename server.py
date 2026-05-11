@@ -430,8 +430,7 @@ class LiftReq(BaseModel):
     # (e.g. classifies a lampshade as "notebook" with 2% confidence).
     # Must be a key from classify.CATEGORY_PROMPTS or None.
     manual_category: str | None = None
-    # User-typed free-form object name (e.g. "台灯灯罩", "椅子靠背", "枕头
-    # 上的刺绣花纹").  When provided, this string is used as the human-
+    # User-typed free-form object name (e.g. "lamp shade", "chair backrest", "embroidered pillow pattern").  When provided, this string is used as the human-
     # readable label in logs / UI / harmonize prompts AND passed to the
     # 3D-lift backend (InstantMesh / TripoSR) as an additional text hint.
     # Independent from manual_category — category drives the routing
@@ -1095,7 +1094,7 @@ def lift(req: LiftReq):
     # Resolve the caption that gets passed to the 3D-lift backend.
     # Precedence:
     #   1. req.manual_label  → user typed a specific object name in the UI
-    #                           (e.g. "台灯灯罩", "椅子靠背"). This is more
+    #                           (e.g. "lamp shade", "chair backrest"). This is more
     #                           informative than the whole-scene caption for
     #                           a single-object lift, so it wins.
     #   2. sess["caption"]   → BLIP / Claude scene caption fallback.

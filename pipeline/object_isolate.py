@@ -192,7 +192,7 @@ def isolate_object(
     # Use guided-filter matting (closed-form-matting-equivalent) on the
     # cropped mask so the alpha follows real object edges instead of
     # SAM2's pixel-aliased silhouette.  This is the single biggest win
-    # for both "毛边" (jagged edges) and "不变形" (rotation eggshell):
+    # for both "jagged edges" and "no-deformation" (rotation eggshell):
     # the alpha falloff anchors per-Gaussian opacity in lift_to_splat.
     try:
         from .matte_refine import soft_alpha_from_mask

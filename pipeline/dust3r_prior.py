@@ -9,7 +9,7 @@ geometric anchor in the multi-view 3DGS optimisation: every pixel that
 DUSt3R is confident about contributes a 3D-position constraint, which
 stops the GS optimiser from drifting into bad local minima.
 
-Why this matters for "形状不跑偏"
+Why this matters for "shape-stability"
 ---------------------------------
 Pure RGB-supervised 3DGS has no incentive to keep matching pixels
 across views at the same 3D location -- it can move them around as long
