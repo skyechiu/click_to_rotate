@@ -1060,6 +1060,33 @@ def _sample_vertex_colors_from_views(
     dots = v_dir @ (-lookat).T                         # (N, n_views)
     best = np.argmax(dots, axis=1)                     # (N,) view index
 
+    # ── FRONT-VIEW WRAP-AROUND for back-facing vertices ──────────────
+    # Bug fix (paper §5.58): TripoSR's back-facing render hallucinations
+    # are aggressively darkened by the model itself (no training-data
+    # signal for unseen surfaces → NeRF defaults to low luminance).
+    # Sampling those dark renders bleeds darkness into back-of-object
+    # vertex colors → the user sees "black backs" on cushions / sofas.
+    #
+    # Pragmatic fix: for any vertex that is more than ~70° off the front
+    # camera (i.e. clearly back-facing), force it to sample from view 0
+    # (the front view).  The pinhole projection still maps it inside the
+    # frame because the camera looks THROUGH the object front to its
+    # back-of-object position, so the back vertex picks up the SAME
+    # surface colour as the corresponding front vertex on the same
+    # outward direction.  This is "wrap-around texturing" — closer to
+    # how a uniform-fabric cushion really looks from the back than the
+    # hallucinated dark back.  For multi-coloured objects we still lose
+    # the back's true colour, but TripoSR never had that information
+    # to begin with, so wrap-around is no worse than the hallucination.
+    front_dot = v_dir @ (-lookat[0])                   # (N,) scalar
+    back_facing = front_dot < 0.30                     # cos(70°) ≈ 0.34
+    if back_facing.any():
+        n_wrap = int(back_facing.sum())
+        best[back_facing] = 0                          # force view 0
+        logger.info("[sample_vertex_colors] wrap-around: %d/%d back-facing "
+                    "vertices forced to sample from view 0 (front).",
+                    n_wrap, len(verts))
+
     # Pinhole focal length in pixels (assumes square aspect).
     focal = 0.5 * H / float(np.tan(0.5 * np.radians(fovy_deg)))
 
@@ -1176,14 +1203,26 @@ def _sample_vertex_colors_from_views(
                     n_ghost, len(verts), n_views)
 
     # Pixels that landed on the white background (TripoSR renders on
-    # white) look bad as splat dots.  Pull them in with a small inward
-    # nudge: for vertices whose sampled colour is near-white but they
-    # AREN'T flagged as full-ghost (so they're at the silhouette edge),
-    # fall back to a darker desaturated copy of the mean object colour.
+    # white) look bad as splat dots.  For vertices whose sampled colour
+    # is near-white but they AREN'T flagged as full-ghost (so they're at
+    # the silhouette edge), fill with the mean object colour at FULL
+    # brightness — NOT darkened.
+    #
+    # Bug fix (paper §5.58): the previous code multiplied by 0.7, which
+    # made silhouette edges DARKER than the actual object body.  This
+    # contributed to the "dark ring around lifted objects" complaint.
+    # The whole point of replacing white with object-mean is to hide the
+    # white background, so darkening the replacement makes no sense — it
+    # just creates a different artifact (dark halo instead of white halo).
+    # Use the mean object colour at 1.0× to keep the silhouette visually
+    # continuous with the object body.
     near_white = (out > 240).all(axis=1) & ~ghost_mask
     if near_white.any() and (~near_white).any():
         mean_obj = out[~near_white & ~ghost_mask].mean(axis=0).astype(np.uint8)
-        out[near_white] = (mean_obj.astype(np.float32) * 0.7).astype(np.uint8)
+        out[near_white] = mean_obj
+        logger.info("[sample_vertex_colors] silhouette repair: %d near-white "
+                    "vertices replaced with mean object colour %s (no darken).",
+                    int(near_white.sum()), mean_obj.tolist())
 
     if return_ghost_mask:
         return out, ghost_mask

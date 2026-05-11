@@ -1,0 +1,73 @@
+{
+  "_meta": {
+    "version": 1,
+    "purpose": "Curated example scenes shown on the landing page hero strip. Each entry is a no-upload starting point so first-time visitors can experience the full pipeline (depth → caption → 53 styles → click-to-rotate) without producing a photo of their own. The `prompt` field is the Claude-engineered text-to-image prompt that produced the reference image — it serves both as educational content (good prompts read like cinematography briefs) and as a reproducibility artifact for the project paper.",
+    "prompt_recipe": "Each prompt follows the same skeleton: [STYLE TAG] · [PRIMARY OBJECT + MATERIAL] · [SECONDARY ELEMENTS] · [LIGHTING] · [CAMERA / LENS] · [QUALITY MARKERS]. We deliberately concatenate descriptive phrases instead of full sentences — diffusion CLIP encoders are trained on caption noun-phrases (LAION), not on grammatical prose, so noun-heavy prompts score higher in CLIP-space relevance.",
+    "image_gen_settings": {
+      "model": "Flux.1 [dev] / SDXL Realistic Vision V5.1 / Midjourney v6.1",
+      "aspect_ratio": "1:1 (square) for landing-strip uniformity; switch to 4:5 for vertical hero",
+      "steps": "30-40 (Flux), 28-32 (SDXL)",
+      "cfg": "4.5 (Flux), 7.0 (SDXL), --s 250 (MJ)",
+      "sampler": "DPM++ 2M Karras / Euler a",
+      "post": "Real-ESRGAN x2 → final 2048×2048; reserve 4K for static hero only"
+    }
+  },
+  "examples": [
+    {
+      "id": "kitchen_forest_green",
+      "filename": "kitchen_forest_green.webp",
+      "name": "Forest-Green Galley Kitchen",
+      "tagline": "Saturated colour stress-test for the 53 styles",
+      "best_for": "Style transfer demo — bold base palette pushes the diffusion model harder than a neutral scene",
+      "category": "kitchen",
+      "prompt": "A modern galley kitchen with deep forest-green flat-front cabinetry and brushed brass hardware, polished white-oak floating shelves displaying handmade ceramic mugs and a single brass cafetière, honed Carrara marble countertop with subtle grey veining, integrated brass tap on a deep fireclay sink, herringbone subway-tile backsplash in cream zellige with hand-glazed irregularities, single bronze pendant light hung low over the counter, rattan bar stool with leather seat, soft morning daylight raking from a side window, plaster-finish ivory ceiling, polished concrete floor with warm grey patina, editorial interior photography, Architectural Digest cover style, shot on Hasselblad H6D-100c, 35mm prime, f/4.5, ISO 200, slight film grain, ultra-detailed wood grain and marble veining, photorealistic, 8K",
+      "negative_prompt": "fluorescent overhead lighting, cluttered counters, plastic appliances, modern television, oversaturated greens, neon, cartoon, illustration, watermark, text, distorted perspective, fisheye, people",
+      "depth_difficulty": "medium",
+      "good_for_lift": ["mug", "cafetière", "pendant light", "stool"],
+      "design_keywords": ["forest green", "brass hardware", "Carrara marble", "zellige tile", "Japandi-modern fusion"],
+      "scene_caption": "A compact L-shaped indoor kitchen, lower cabinets running along two walls under a continuous countertop wrapping the corner, upper cabinets mounted above, a range hood centred over a cooktop, a microwave recessed into the upper-left cabinet bank, a patterned tile backsplash on the wall above the counter, recessed ceiling spotlights, a single tall window on the left wall, kettle and small appliances arranged on the counter — indoor residential kitchen, single fixed viewpoint."
+    },
+    {
+      "id": "living_room_beige",
+      "filename": "living_room_beige.webp",
+      "name": "Warm-Minimalism Living Room",
+      "tagline": "Pinterest-grade neutral palette — the 'safe scene'",
+      "best_for": "First-run users — the scene every interior designer wants but few photograph well",
+      "category": "living_room",
+      "prompt": "A serene warm-minimalist living room, oversized oat boucle three-seater sofa with deep channel-tufted seat cushions, single round travertine coffee table, hand-loomed wool area rug in cream and pale taupe with subtle grid pattern, pair of arched solid-oak side tables with reeded fronts, sculptural bone-white ceramic vase holding a single dried branch, vintage-cast brass floor lamp with linen drum shade, floor-to-ceiling sheer ivory linen curtains, limewashed plaster walls in soft mushroom beige, white-oak chevron parquet floor, soft afternoon daylight diffused through linen, neutral palette of cream / oat / camel / mushroom, Japandi aesthetic, editorial interior photography, Architectural Digest, shot on Hasselblad H6D-100c, 50mm prime, f/4.0, ISO 100, ultra-detailed textile fibers, photorealistic, 8K",
+      "negative_prompt": "saturated colors, dark shadows, fluorescent lighting, cluttered, busy patterns, plastic, modern television, electronics, cables, people, cartoon, illustration, painting, oversharpened, HDR halos",
+      "depth_difficulty": "easy",
+      "good_for_lift": ["coffee table", "vase", "floor lamp", "side table"],
+      "design_keywords": ["Japandi", "warm minimalism", "oat boucle", "travertine", "limewashed plaster", "chevron parquet"],
+      "scene_caption": "An indoor living room photographed eye-level, an oversized three-seater sofa centred against the back wall, a round coffee table in front of the sofa on an area rug with a subtle grid pattern, a pair of arched side tables flanking the sofa, a sculptural vase holding a single dried branch on the right side table, a tall floor lamp standing in the back-right corner, sheer panel curtains framing a window on the left, parquet flooring throughout — indoor residential living room, single fixed viewpoint."
+    },
+    {
+      "id": "living_room_celadon_sofa",
+      "filename": "living_room_celadon_sofa.jpg",
+      "name": "Celadon Sofa Living Room",
+      "tagline": "Symmetric catalogue scene — every object is liftable",
+      "best_for": "Click-to-rotate showcase — symmetric pair of side tables with matching lamps + central sofa + framed art give SAM 2 textbook-clean masks; depth gradient is mid-difficulty (no through-window content, no sloped ceilings) so Depth Anything V2 returns a tight monotonic map",
+      "category": "living_room",
+      "prompt": "A serene contemporary living room photographed eye-level, a tailored two-seater Eton-style sofa upholstered in heathered seafoam-celadon textured woven fabric with low arms, deep seat cushions and shallow button-tufting on the back cushions, slim turned solid-oak legs, an abstract framed art print on the wall above the sofa with a large rust-terracotta organic shape on a cream ground, paired solid-oak side tables in a simple plinth profile flanking the sofa, two identical bone-white ribbed ceramic vase table lamps with ivory linen drum shades — one on each side table, a small black ribbed ceramic bud vase on the left side table, a trailing snake-plant in a white ribbed pot on the right side table, a small dark linear-pattern accent cushion on the sofa seat, sheer ivory linen panel curtains on both sides framing tall windows, soft mushroom-beige limewashed walls, blonde white-oak parquet flooring, hand-loomed cream wool area rug with subtle diamond grid, soft diffused mid-morning daylight from camera left, gentle window-grid shadow on the walls, retail catalogue interior photography, Oak Furnitureland aesthetic, shot on Hasselblad H6D-100c, 50mm prime, f/5.6, ISO 200, ultra-detailed weave on the upholstery, photorealistic, 8K",
+      "negative_prompt": "cluttered, fluorescent overhead lighting, harsh shadows, modern television, electronics visible, plastic furniture, oversaturated colors, harsh sunlight, lens flare, watermark, text, people, cartoon, illustration, distorted, fisheye",
+      "depth_difficulty": "easy-medium",
+      "good_for_lift": ["sofa", "table lamp", "framed abstract art", "side table", "snake plant", "accent cushion", "ribbed vase"],
+      "design_keywords": ["celadon", "Eton sofa", "soft modern", "limewashed walls", "snake plant", "matched lamp pair", "symmetric staging", "Oak Furnitureland catalogue"],
+      "scene_caption": "An indoor living room photographed eye-level, a two-seater sofa with low square arms and a button-tufted back centred on the back wall, a large abstract framed print mounted on the wall directly above the sofa, two matching side tables placed symmetrically on either side of the sofa, two identical table lamps with drum shades — one on each side table, a small bud vase on the left side table, a trailing snake-plant in a planter on the right side table, an accent lumbar cushion on the seat, sheer panel curtains framing tall windows on both sides, an area rug with a diamond-grid pattern under the sofa, parquet flooring — indoor residential living room, single fixed viewpoint."
+    },
+    {
+      "id": "bedroom_canopy_maximalist",
+      "filename": "bedroom_canopy_maximalist.webp",
+      "name": "English Maximalist Canopy Bedroom",
+      "tagline": "Layered textiles + statement objects — the click-to-rotate showcase",
+      "best_for": "Object-isolation demo — a busy maximalist scene with 6+ distinct lift-able objects (canopy, folk figures, framed art, lamp, desk, ottoman) is the strongest stress test for SAM 2 + the click-to-rotate flow",
+      "category": "bedroom",
+      "prompt": "An English maximalist bedroom in the Beata Heuman / William Yeoward tradition, antique half-tester bed with deep saffron-ochre velvet canopy and bullion-fringe valance, layered headboard in dusty pink toile and rust block-print cotton, profusion of cushions in faded antique kilim, Bargello flame-stitch and hand-embroidered crewelwork, hand-printed small-scale geometric wallpaper in ochre and faded teal (Soane-style), antique walnut writing desk with hand-painted scroll-leg apron, brass column lamp with ivory pleated shade, two folk-art carved-and-painted Mexican Day-of-the-Dead figurines, small oil landscape of a ruined castle in a tarnished gilt frame, antique sporting print in chinoiserie frame, vintage striped Mahdavi-style upholstered ottoman, hand-stitched cream waffle bedspread, indigo and rust geometric wool throw, terracotta painted plaster floor, soft candle-warm afternoon light, slight film grain, Fujifilm GFX 100S, 35mm prime, f/4.0, ISO 400, World of Interiors editorial photography, photorealistic, 8K",
+      "negative_prompt": "modern furniture, clean minimalism, fluorescent lighting, white walls, glossy plastic, polished chrome, oversaturated, cartoon, illustration, watermark, text, people, distorted, fisheye, harsh flash",
+      "depth_difficulty": "medium",
+      "good_for_lift": ["canopy", "folk-art figurine", "table lamp", "framed painting", "striped ottoman", "writing desk"],
+      "design_keywords": ["English maximalism", "Beata Heuman", "half-tester canopy", "bullion fringe", "block-print", "Bargello", "Soane wallpaper", "World of Interiors"],
+      "scene_caption": "An indoor bedroom photographed eye-level toward a single bed with a half-tester canopy and a fringe valance, a layered headboard with multiple cushions across it, patterned wallpaper covering the wall behind the bed, a writing desk to the left of the bed holding a column table lamp, two folk-art figurines and a small framed landscape painting on the desk, a framed sporting print on the wall above the desk, an upholstered ottoman at the foot of the bed — indoor residential bedroom, single fixed viewpoint."
+    }
+  ]
+}

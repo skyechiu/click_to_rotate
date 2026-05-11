@@ -382,7 +382,7 @@ def stylize_image(
     import torch
     generator = torch.Generator(device="cpu").manual_seed(seed)
 
-    n_steps = cfg.get("num_inference_steps", 18)
+    n_steps = cfg.get("num_inference_steps", 10)
 
     # ------------------------------------------------------------------
     # Map the "Restyle intensity" slider to *actual* diffusion knobs.
@@ -414,7 +414,7 @@ def stylize_image(
         logger.info("img2img: strength=%.2f cfg=%.2f cn_scales=%s",
                     structure_strength, cfg_call, cn_scales)
     else:    # txt2img
-        s_clamped = max(0.50, min(0.85, float(structure_strength)))
+        s_clamped = max(0.50, min(0.95, float(structure_strength)))
         cn_mult  = 1.35 + (s_clamped - 0.50) / 0.35 * (0.65 - 1.35)
         cfg_call = 6.0  + (s_clamped - 0.50) / 0.35 * (9.5  - 6.0)
         cn_scales = [round(float(s) * cn_mult, 3) for s in cn_scales]
@@ -480,7 +480,7 @@ def stylize_image(
         # n_tokens >= 18 → +0.06 boost; n_tokens <= 6 → 0; linear in between
         boost = max(0.0, min(1.0, (n_tokens - 6) / 12.0)) * 0.06
         if boost > 0.005:
-            new_strength = min(0.85, structure_strength + boost)
+            new_strength = min(0.95, structure_strength + boost)
             logger.info("Caption-length boost: %d tokens → +%.3f → "
                         "strength %.2f → %.2f",
                         n_tokens, boost, structure_strength, new_strength)
@@ -516,6 +516,15 @@ def stylize_image(
 
     # Free MPS / CUDA memory before the call so we have headroom.
     _free_gpu_memory()
+
+    # Belt and braces against the MPS "view size not compatible with stride"
+    # bug: re-encode the PIL into a fresh RGB copy so any upstream
+    # non-contiguous tensor view is dropped before the VAE encoder sees it.
+    try:
+        photo_pil = Image.fromarray(
+            np.asarray(photo_pil.convert("RGB"), order="C")).copy()
+    except Exception:    # noqa: BLE001
+        pass
 
     def _run_pipe(p, ctrl_imgs, ctrl_scales):
         kw = dict(common_kwargs)
@@ -754,8 +763,18 @@ def _get_pipe(mode: str = "img2img", use_canny: bool = True):
     pipe.to(device)
     if device == "mps":
         pipe.enable_attention_slicing("max")
+        # MPS + newer diffusers raise a non-contiguous tensor RuntimeError
+        # inside the tiled VAE encoder (see VAE _tiled_encode →
+        # encoder.conv_in → F.conv2d "view size is not compatible with
+        # input tensor's size and stride").  Disabling VAE tiling forces
+        # the encoder onto a single contiguous tensor and the error goes
+        # away.  Memory cost is acceptable at 768 px on a 16 GiB Mac.
         try:
-            pipe.enable_vae_tiling()
+            pipe.vae.disable_tiling()
+        except Exception:    # noqa: BLE001
+            pass
+        try:
+            pipe.vae.disable_slicing()
         except Exception:    # noqa: BLE001
             pass
     return pipe

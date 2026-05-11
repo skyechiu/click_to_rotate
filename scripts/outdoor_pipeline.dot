@@ -1,0 +1,37 @@
+digraph outdoor {
+  rankdir=LR; ranksep=0.55; nodesep=0.30;
+  bgcolor="white";
+  node [fontname="Times-Roman", fontsize=11, shape=box,
+        style="filled,rounded", color="#1A1A1A", fillcolor="white",
+        margin="0.14,0.07"];
+  edge [fontname="Times-Italic", fontsize=9, color="#1A1A1A",
+        arrowsize=0.7];
+
+  subgraph cluster_A {
+    label=<<B><FONT POINT-SIZE="13">(A) Stereo depth → benchmark</FONT></B>>;
+    fontname="Times-Bold"; labelloc="t";
+    style="filled,rounded"; fillcolor="#F5F5F2"; color="#1A1A1A";
+
+    pair  [label="Cityscapes pair\nL, R 16-bit"];
+    rect  [label="Rectify · SGBM\ncalibrated f, B\nZ = f·B/d"];
+    clip  [label="Far-clip · denoise\nd > 1 px\n80 m clip"];
+    bench [label="Benchmark\nAbsRel · RMSE\nδ-thresholds"];
+    pair -> rect -> clip -> bench;
+  }
+  subgraph cluster_B {
+    label=<<B><FONT POINT-SIZE="13">(B) Train ControlNet → multi-style render</FONT></B>>;
+    fontname="Times-Bold"; labelloc="t";
+    style="filled,rounded"; fillcolor="#F5F5F2"; color="#1A1A1A";
+
+    frame  [label="V-KITTI 2 frame\nclone / fog\nmorning / sunset"];
+    prep   [label="Pre-process depth\nlog + CLAHE\nγ-lift + USM"];
+    train  [label="Train ControlNet\nv1 → v6\n5 outdoor styles"];
+    mosaic [label="Render mosaic\n6 scenes × 6\nqualitative A / B"];
+    frame -> prep -> train -> mosaic;
+  }
+  rect -> prep [style="dashed", color="#5A2A1F",
+                label="depth used as ControlNet\nconditioning map",
+                fontcolor="#5A2A1F", fontsize=9];
+  pair  -> frame [style="invis"];
+  bench -> mosaic [style="invis"];
+}

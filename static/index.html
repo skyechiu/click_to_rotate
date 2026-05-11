@@ -109,15 +109,31 @@ Upload one photo → apply 53 photoreal styles → click any object → lift it 
       <div class="pl-step pl-final"><span class="pl-num">5</span><span class="pl-lbl">Rotate / Erase / Replace</span></div>
     </div>
 
-    <!-- Example input scenes the system handles -->
+    <!-- ════════════════════════════════════════════════════════════════════
+         Example scenes — clickable, no-upload starting points.
+
+         Each tile is a curated reference image generated from a Claude-
+         engineered prompt (see /static/hero/examples.json).  Clicking the
+         tile fetches the image and feeds it into the pipeline as if the
+         user had uploaded it — first-run visitors can experience the full
+         depth → caption → 53 styles → click-to-rotate flow without
+         producing a photo of their own.
+
+         The ⓘ button on each tile reveals the prompt that produced the
+         image, both as educational content (good prompts read like
+         cinematography briefs) and as a reproducibility artifact for the
+         project paper §5.x.
+         ════════════════════════════════════════════════════════════════════ -->
     <div class="hero-examples reveal" style="--d:480ms">
-      <div class="hero-examples-label">Example scenes the system handles</div>
-      <div class="hero-examples-strip">
-        <img src="/static/hero/kitchen_forest_green.webp" alt="kitchen">
-        <img src="/static/hero/living_room_beige.webp" alt="living room">
-        <img src="/static/hero/bedroom_attic_sage.webp" alt="attic bedroom">
-        <img src="/static/hero/living_room_luxury_tv.jpg" alt="modern living room">
-        <img src="/static/hero/bedroom_floral_wallpaper.jpg" alt="bedroom">
+      <div class="hero-examples-label">
+        <span>Try a sample scene</span>
+        <span class="hero-examples-sub">Skip the upload — click any thumbnail to start with a curated example.
+          Hover the <kbd>ⓘ</kbd> badge to see the prompt that produced it.</span>
+      </div>
+      <div class="hero-examples-strip" id="hero-examples-strip">
+        <!-- Populated by app.js from /static/hero/examples.json so the prompt
+             metadata + image source live in one place.  Keep this empty
+             div as the mount point. -->
       </div>
     </div>
 
@@ -358,6 +374,42 @@ Upload one photo → apply 53 photoreal styles → click any object → lift it 
       <header class="pane-header">
         <span>Source — click an object</span>
       </header>
+
+      <!-- ════════════════════════════════════════════════════════════════════
+           Auto-detect gallery (paper §5.62) — multi-object selection surface.
+
+           Populated by /api/auto_detect after image upload completes.  Each
+           tile shows the detected object with transparent background, CLIP-
+           predicted label + confidence pill.  Click a tile → that mask
+           becomes the working selection → Confirm panel opens → user proceeds
+           to Lift, identical to a click-segment flow.
+
+           Hidden until detection finishes.  The manual click-to-segment flow
+           below (#src-stage) remains as a power-user / escape-hatch path
+           when the gallery missed the desired object.
+           ════════════════════════════════════════════════════════════════════ -->
+      <div id="auto-gallery" class="auto-gallery hidden">
+        <div class="auto-gallery-header">
+          <span class="auto-gallery-title">
+            <span class="auto-gallery-icon">🤖</span>
+            Auto-detected objects
+            <span class="auto-gallery-count" id="auto-gallery-count">—</span>
+          </span>
+          <button type="button" class="auto-gallery-toggle" id="auto-gallery-toggle"
+                  title="Collapse / expand gallery">▾</button>
+        </div>
+        <div class="auto-gallery-sub">
+          Pick one to lift, or click directly on the image below for manual selection.
+        </div>
+        <div class="auto-gallery-grid" id="auto-gallery-grid">
+          <!-- Tiles injected by app.js renderAutoGallery() -->
+        </div>
+      </div>
+      <div id="auto-gallery-loading" class="auto-gallery-loading hidden">
+        <span class="spinner" style="display:inline-block;vertical-align:-3px;width:14px;height:14px;margin-right:8px"></span>
+        <span>Detecting objects with SAM 2 + CLIP… <span id="auto-gallery-elapsed">0s</span></span>
+      </div>
+
       <div id="src-stage">
         <canvas id="src-canvas"></canvas>
         <canvas id="overlay-canvas"></canvas>
@@ -365,10 +417,16 @@ Upload one photo → apply 53 photoreal styles → click any object → lift it 
              Position + size are set by JS; CSS gives the look. -->
         <div id="brush-cursor" class="hidden" data-mode="add"></div>
       </div>
+      <!-- Keyboard shortcuts follow the Photoshop / Figma / Illustrator
+           convention: Shift = ADD, Alt/Option = SUBTRACT.  Cmd/Ctrl is
+           reserved for the OS (Cmd+click = "open in new tab" in Chrome
+           and Safari) and is deliberately NOT used as an editing modifier. -->
       <div class="multiselect-hint hint">
         <kbd>click</kbd> select object &nbsp;·&nbsp;
-        <kbd>⇧ shift</kbd>+click <strong>add point</strong> · <kbd>⇧</kbd>+drag <strong>brush add</strong> &nbsp;·&nbsp;
-        <kbd>⌘ cmd</kbd>+click <strong>sub point</strong> · <kbd>⌘</kbd>+drag <strong>brush erase</strong>
+        <kbd>⇧ shift</kbd>+click <strong>add point</strong> ·
+        <kbd>⇧</kbd>+drag <strong>brush add</strong> &nbsp;·&nbsp;
+        <kbd>⌥ alt</kbd>+click <strong>sub point</strong> ·
+        <kbd>⌥</kbd>+drag <strong>brush erase</strong>
       </div>
       <div class="brush-size-row">
         <label for="brush-size">Brush</label>
@@ -382,8 +440,11 @@ Upload one photo → apply 53 photoreal styles → click any object → lift it 
            the user catch mask-boundary issues, over-tight crops, and
            background-bleed BEFORE committing to a 50s lift run. -->
       <div class="lift-preview hidden" id="lift-preview">
+        <button type="button" class="lift-preview-close" id="lift-preview-close"
+                title="Hide preview (toggle from header to bring it back)"
+                aria-label="Hide lift preview">×</button>
         <div class="lift-preview-header">
-          <span class="lift-preview-title">Preview — what the lift will see</span>
+          <span class="lift-preview-title">Preview</span>
           <span class="lift-preview-meta" id="lift-preview-meta"></span>
         </div>
         <canvas id="lift-preview-canvas" width="200" height="200"></canvas>
@@ -400,7 +461,13 @@ Upload one photo → apply 53 photoreal styles → click any object → lift it 
         </div>
         <div class="row gran-row hidden" id="gran-row">
           <span class="gran-anchor">part</span>
-          <input type="range" id="gran-slider" min="0" max="10" step="1" value="0">
+          <!-- Default value 5 (object-level) instead of 0 (part-level).  The
+               server's /api/click also returns default_idx=5 (or N/2 for shorter
+               level stacks), so the slider initialises in the "whole object"
+               position — clicking the sofa gives the WHOLE sofa instead of
+               just the clicked cushion.  User can still slide LEFT toward
+               PART to get a tighter component-level mask.  Paper §5.60. -->
+          <input type="range" id="gran-slider" min="0" max="10" step="1" value="5">
           <span class="gran-anchor">scene</span>
           <span class="readout" id="gran-readout">g=0.0</span>
           <button class="primary" id="gran-confirm">Use this mask →</button>

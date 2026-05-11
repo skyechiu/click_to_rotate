@@ -90,6 +90,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
   });
 
+  // Hero examples — populate the strip from /static/hero/examples.json,
+  // wire each tile to fetch+upload the curated image, and the ⓘ badge to
+  // reveal the Claude-engineered prompt that produced it.
+  populateHeroExamples().catch(err => {
+    console.warn('[hero] failed to load examples:', err);
+  });
+
+  // Auto-gallery collapse toggle
+  bind('#auto-gallery-toggle', 'click', () => {
+    const ag = document.getElementById('auto-gallery');
+    if (ag) ag.classList.toggle('collapsed');
+  });
+
   // Step 2 → 6 navigation buttons
   bind('#goto-3', 'click', () => goStep(3));
   await loadStyles();
@@ -274,6 +287,16 @@ function goStep(n) {
   if (n === 6 && state.imageId) {
     initSourceCanvas();
     refreshUndoButton();
+    // Kick off auto-detect in the background.  Gallery shows up after
+    // ~10s without blocking the user — they can click manually in the
+    // meantime, and the gallery appears as soon as detection finishes.
+    // Re-entering Step 6 with the same image hits the server-side cache.
+    if (!state._autoDetectRunning) {
+      state._autoDetectRunning = true;
+      startAutoDetect(state.imageId)
+        .catch(err => console.warn('[auto_detect] background start failed:', err))
+        .finally(() => { state._autoDetectRunning = false; });
+    }
   }
 }
 
@@ -282,6 +305,468 @@ function goStep(n) {
 function onUpload(ev) {
   const f = ev.target.files[0];
   if (f) handleFile(f);
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+ * Auto-detect gallery (paper §5.62) — multi-object selection surface
+ * ──────────────────────────────────────────────────────────────────────
+ * Calls /api/auto_detect after image upload, renders 12 thumbnails of
+ * detected objects, lets the user pick one to lift.  Falls back silently
+ * to the manual click-to-segment flow if SAM 2 auto-mask is unavailable.
+ * ════════════════════════════════════════════════════════════════════════ */
+async function startAutoDetect(imageId) {
+  if (!imageId) return;
+  const wrap = document.getElementById('auto-gallery');
+  const loading = document.getElementById('auto-gallery-loading');
+  const elapsedEl = document.getElementById('auto-gallery-elapsed');
+  if (loading) loading.classList.remove('hidden');
+  if (wrap) wrap.classList.add('hidden');
+
+  // Live elapsed-time counter so user sees the ~10s detection isn't stuck.
+  const t0 = Date.now();
+  const tick = setInterval(() => {
+    if (elapsedEl) elapsedEl.textContent =
+      `${((Date.now() - t0) / 1000).toFixed(1)}s`;
+  }, 200);
+
+  let resp;
+  try {
+    resp = await fetch('/api/auto_detect', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image_id: imageId, max_objects: 12 }),
+    });
+  } finally { clearInterval(tick); }
+
+  if (loading) loading.classList.add('hidden');
+
+  if (!resp.ok) {
+    console.warn('[auto_detect] failed:', resp.status, resp.statusText);
+    return;
+  }
+  const d = await resp.json();
+  const objs = d.objects || [];
+  if (!objs.length) {
+    console.info('[auto_detect] returned 0 objects, falling back to manual click.');
+    return;
+  }
+
+  state.autoObjects = objs;
+  renderAutoGallery(objs);
+}
+
+function renderAutoGallery(objs) {
+  const wrap = document.getElementById('auto-gallery');
+  const grid = document.getElementById('auto-gallery-grid');
+  const countEl = document.getElementById('auto-gallery-count');
+  if (!wrap || !grid) return;
+  grid.innerHTML = '';
+  if (countEl) countEl.textContent = `(${objs.length})`;
+
+  // Sort: primary by confidence DESC, secondary by area_frac DESC.
+  // High-confidence "labelled" objects rank first; bigger objects within
+  // a confidence tier float up.  This puts the obvious "sofa / lamp"
+  // tiles on top instead of buried under low-confidence surface masks.
+  const sorted = [...objs].sort((a, b) => {
+    if (Math.abs(b.confidence - a.confidence) > 0.03)
+      return b.confidence - a.confidence;
+    return b.area_frac - a.area_frac;
+  });
+
+  for (const obj of sorted) {
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.className = 'auto-tile';
+    tile.dataset.label = obj.label;
+    tile.title = `${obj.label} (${Math.round(obj.confidence * 100)}%) — ${
+      (obj.area_frac * 100).toFixed(1)}% of image`;
+
+    // Render the masked object on a small canvas: source-image cropped to
+    // bbox, alpha-multiplied by the mask.  Done client-side so we don't
+    // need a separate /api/auto_detect_thumbnail endpoint.
+    const canvas = document.createElement('canvas');
+    canvas.width = 144; canvas.height = 144;
+    canvas.className = 'auto-tile-canvas';
+    paintAutoTileCanvas(canvas, obj);
+
+    const conf = Math.round(obj.confidence * 100);
+    const confClass = conf >= 60 ? 'auto-tile-conf--high'
+                    : conf >= 30 ? 'auto-tile-conf--mid'
+                                 : 'auto-tile-conf--low';
+
+    tile.appendChild(canvas);
+    const bar = document.createElement('div');
+    bar.className = 'auto-tile-bar';
+    bar.innerHTML =
+      `<span class="auto-tile-label">${obj.label}</span>` +
+      `<span class="auto-tile-conf ${confClass}">${conf}%</span>`;
+    tile.appendChild(bar);
+
+    tile.addEventListener('click', () => onAutoTileClick(obj));
+    grid.appendChild(tile);
+  }
+
+  wrap.classList.remove('hidden');
+  // Update granularity-row, status bar etc. so user sees how to proceed.
+  const sb = document.getElementById('status-bar');
+  if (sb) sb.innerHTML =
+    `Picked from gallery? Or click any object below for manual selection.`;
+}
+
+/* Paint one auto-tile thumbnail: take the masked region from src-canvas,
+   draw it into the tile's 144×144 canvas with transparent background. */
+function paintAutoTileCanvas(canvas, obj) {
+  const src = document.getElementById('src-canvas');
+  if (!src || !state.imageWH) return;
+
+  const [W, H] = state.imageWH;
+  const [x0, y0, x1, y1] = obj.bbox;
+  const cropW = Math.max(1, x1 - x0);
+  const cropH = Math.max(1, y1 - y0);
+
+  // Off-screen canvas: image-resolution crop with mask alpha.
+  const off = document.createElement('canvas');
+  off.width = cropW; off.height = cropH;
+  const octx = off.getContext('2d');
+  octx.drawImage(src, x0, y0, cropW, cropH, 0, 0, cropW, cropH);
+
+  // Apply mask alpha — decode the mask PNG, AND with crop alpha.
+  const maskImg = new Image();
+  maskImg.onload = () => {
+    // Mask PNG is full-image-sized; we need to crop it to the bbox first.
+    const maskFull = document.createElement('canvas');
+    maskFull.width = W; maskFull.height = H;
+    maskFull.getContext('2d').drawImage(maskImg, 0, 0, W, H);
+    const maskCrop = maskFull.getContext('2d').getImageData(x0, y0, cropW, cropH);
+
+    // Multiply: alpha = src.a × (mask.r > 127 ? 255 : 0)
+    const cropData = octx.getImageData(0, 0, cropW, cropH);
+    for (let i = 0; i < cropData.data.length; i += 4) {
+      cropData.data[i + 3] = (maskCrop.data[i] > 127) ? 255 : 0;
+    }
+    octx.putImageData(cropData, 0, 0);
+
+    // Render the masked crop centre-fit into the tile's 144×144 canvas.
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, 144, 144);
+    const scale = 0.92 * Math.min(144 / cropW, 144 / cropH);
+    const dispW = cropW * scale, dispH = cropH * scale;
+    const dx = (144 - dispW) / 2, dy = (144 - dispH) / 2;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(off, dx, dy, dispW, dispH);
+  };
+  maskImg.src = `data:image/png;base64,${obj.mask_b64}`;
+}
+
+/* User picked an object from the gallery — install its mask as the
+   working selection, render it on the overlay canvas, open the
+   confirm panel, classify it, and let user proceed to Lift. */
+async function onAutoTileClick(obj) {
+  if (!state.imageId) return;
+
+  // Find this object's index in the cached gallery so the server can
+  // promote its mask to sess["last_mask"].  Without this server-side
+  // promotion, /api/classify returns 400 because last_mask isn't set.
+  const idx = (state.autoObjects || []).indexOf(obj);
+  if (idx < 0) {
+    console.warn('[auto_tile] picked object not found in state.autoObjects');
+    return;
+  }
+
+  // 1. Install the mask on the overlay canvas (so it's visible).
+  drawMaskOverlay(obj.mask_b64);
+  state.lastMaskB64 = obj.mask_b64;
+  state.lastBbox = obj.bbox;
+  state.manualLabel = obj.label;     // pre-fill the lift caption hint
+
+  // 2. Status update — show the auto-detect's CLIP label inline.
+  const sb = document.getElementById('status-bar');
+  if (sb) sb.innerHTML =
+    `Selected: <strong>${obj.label}</strong> (${Math.round(obj.confidence * 100)}% conf, ` +
+    `${(obj.area_frac * 100).toFixed(1)}% of image). ` +
+    `Click <strong>Use this mask →</strong> to proceed.`;
+
+  // 3. Promote this auto-mask to the server's sess["last_mask"] so the
+  // existing classify / confirm / lift endpoints (all of which read
+  // sess["last_mask"]) see this selection instead of returning 400.
+  try {
+    const r = await fetch('/api/use_auto_mask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image_id: state.imageId, object_idx: idx }),
+    });
+    if (!r.ok) {
+      console.warn('[auto_tile] use_auto_mask failed:', r.status);
+      return;
+    }
+  } catch (e) {
+    console.warn('[auto_tile] use_auto_mask threw:', e);
+    return;
+  }
+
+  // 4. Now that the server has the mask, fire classify+route so the
+  // soft-object banner / quality auto-promote logic still runs.
+  if (typeof classifyAndRoute === 'function') {
+    classifyAndRoute().catch(() => {});
+  }
+
+  // 5. Update the lift-preview PIP if visible.
+  try { renderLiftPreview(); } catch (_) {}
+
+  // 6. Reveal the gran-row so the "Use this mask →" button appears.
+  // Auto-tile selection bypasses onCanvasClick (which is what normally
+  // shows the gran-row + populates the slider), so without this the
+  // user has no visible button to confirm the auto-tile selection.
+  // We hide the granularity-slider + anchors (meaningless here since we
+  // already chose one specific auto-mask) and re-style the button label
+  // to confirm what they picked.
+  const granRow = document.getElementById('gran-row');
+  const granConfirm = document.getElementById('gran-confirm');
+  const granSlider = document.getElementById('gran-slider');
+  const granReadout = document.getElementById('gran-readout');
+  const granAnchors = document.querySelectorAll('#gran-row .gran-anchor');
+  if (granRow) granRow.classList.remove('hidden');
+  if (granSlider) granSlider.style.display = 'none';
+  if (granReadout) granReadout.style.display = 'none';
+  granAnchors.forEach(el => { el.style.display = 'none'; });
+  if (granConfirm) {
+    granConfirm.disabled = false;
+    granConfirm.textContent = `Use "${obj.label}" → Confirm`;
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+ * Hero example strip — clickable, no-upload starting points.
+ *
+ * Fetches /static/hero/examples.json (curated metadata + Claude-engineered
+ * prompts), renders 4 tiles, and wires:
+ *   - tile click           → fetches the image, builds a synthetic File,
+ *                            calls handleFile() so the rest of the upload
+ *                            flow runs identically to a real upload.
+ *   - ⓘ badge click/hover  → reveals a popover with the prompt + design
+ *                            keywords that produced the image.
+ *
+ * The prompts double as educational content (good prompts read like
+ * cinematography briefs) and as a reproducibility artifact for paper §5.x.
+ * ════════════════════════════════════════════════════════════════════════ */
+async function populateHeroExamples() {
+  const strip = document.getElementById('hero-examples-strip');
+  if (!strip) return;
+
+  let manifest;
+  try {
+    const r = await fetch('/static/hero/examples.json', { cache: 'no-cache' });
+    manifest = await r.json();
+  } catch (e) {
+    console.warn('[hero] examples.json unreadable, using fallback:', e);
+    return;  // strip stays empty — graceful degradation
+  }
+
+  const examples = manifest.examples || [];
+  strip.innerHTML = '';
+
+  for (const ex of examples) {
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.className = 'hero-example-tile';
+    tile.dataset.exampleId = ex.id;
+    tile.title = `${ex.name} — click to use as input`;
+
+    // Inner layout: image + name overlay + ⓘ badge
+    const escapedPrompt = (ex.prompt || '').replace(/"/g, '&quot;')
+                                            .replace(/</g, '&lt;');
+    tile.innerHTML =
+      `<img class="hero-example-img" src="/static/hero/${ex.filename}" ` +
+            `alt="${ex.name}" loading="lazy">` +
+      `<div class="hero-example-overlay">` +
+      `  <span class="hero-example-name">${ex.name}</span>` +
+      `  <span class="hero-example-tag">${ex.tagline || ''}</span>` +
+      `</div>` +
+      `<button type="button" class="hero-example-info-btn" ` +
+              `aria-label="Show prompt that produced this image" ` +
+              `data-example-id="${ex.id}">ⓘ</button>` +
+      `<span class="hero-example-cta">Use this scene →</span>`;
+
+    // Tile click → load as input.  Stop propagation if user clicked the
+    // info button so the tile doesn't ALSO trigger a load.
+    tile.addEventListener('click', async (ev) => {
+      if (ev.target.closest('.hero-example-info-btn')) return;
+      ev.preventDefault();
+      await loadHeroExample(ex);
+    });
+
+    strip.appendChild(tile);
+  }
+
+  // Wire all info buttons after the strip is fully populated.
+  strip.querySelectorAll('.hero-example-info-btn').forEach((btn) => {
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      ev.preventDefault();
+      const exId = btn.dataset.exampleId;
+      const ex = examples.find(e => e.id === exId);
+      if (ex) showExamplePromptPopover(btn, ex);
+    });
+  });
+}
+
+/* Fetch the curated image, wrap it in a File, and reuse handleFile() so
+   the upload flow is identical to a real user upload — same /api/upload
+   call, same depth/caption pipeline kicks off, same wizard advance.
+
+   ── Curated scene caption injection ─────────────────────────────────
+   After the upload finishes, we POST the example's `scene_caption` to
+   /api/caption.  This OVERWRITES whatever short BLIP caption the
+   server auto-generated ("there is a kitchen with green cabinets and a
+   black counter") with our Claude-engineered structural description
+   (~70 nouns, material-aware, layout-explicit, no style language).
+
+   Why bother:
+     1. Better SD ControlNet anchoring — when you stylize this scene
+        through 53 styles, SD reads the caption as the "what to
+        preserve" specification.  A 70-noun caption gives ControlNet
+        far more pegs to hold onto than BLIP's 8-word skeleton.
+     2. No extra API call — Claude vision /api/enhance_caption costs
+        ~2-4 s; we already have a Claude-quality caption pre-baked.
+     3. Reproducibility — every demo using this hero example sees
+        the SAME caption, so paper screenshots are deterministic.
+   The user can still edit the text in Step 2 if they want.            */
+async function loadHeroExample(ex) {
+  const url = `/static/hero/${ex.filename}`;
+  const drop = document.getElementById('upload-drop');
+  if (drop) drop.innerHTML =
+    `<span class="hint">Loading example: <strong>${ex.name}</strong>…</span>`;
+
+  // Smoothly scroll to the upload step so the user sees the progress.
+  const tryAnchor = document.getElementById('try');
+  if (tryAnchor) tryAnchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  try {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`HTTP ${r.status} fetching ${url}`);
+    const blob = await r.blob();
+    // Synthesise a File so handleFile() can FormData-append it just like
+    // a real upload.  MIME type matters — let the blob keep its own.
+    const ext = ex.filename.split('.').pop() || 'jpg';
+    const file = new File([blob], `example_${ex.id}.${ext}`,
+                          { type: blob.type || 'image/jpeg' });
+    await handleFile(file);
+
+    // After upload completes, inject the curated Claude caption — best-
+    // effort, non-fatal if the API is unreachable (LIGHTWEIGHT mode etc).
+    if (ex.scene_caption && state.imageId) {
+      try {
+        const capResp = await fetch('/api/caption', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            image_id: state.imageId,
+            caption: ex.scene_caption,
+          }),
+        });
+        if (capResp.ok) {
+          // If the user is already on Step 2, update the textarea live.
+          const ta = document.getElementById('scene-caption');
+          if (ta) {
+            ta.value = ex.scene_caption;
+            try { autoGrowCaption(); } catch (_) {}
+          }
+          console.log('[hero] curated Claude caption injected for', ex.id);
+        }
+      } catch (err) {
+        console.warn('[hero] caption injection failed (non-fatal):', err);
+      }
+    }
+  } catch (err) {
+    console.error('[hero] loadHeroExample failed:', err);
+    if (drop) drop.innerHTML =
+      `<span class="hint error">Couldn't load example — ${err.message}</span>`;
+  }
+}
+
+/* Lightweight prompt popover — toggles a fixed-position card showing the
+   image's Claude-engineered text-to-image prompt, design keywords, and
+   recommended diffusion settings. */
+let _examplePopActive = null;
+function showExamplePromptPopover(anchor, ex) {
+  // Close any existing popover (toggle behaviour).
+  if (_examplePopActive) {
+    const wasFor = _examplePopActive.dataset.exampleId;
+    _examplePopActive.remove();
+    _examplePopActive = null;
+    if (wasFor === ex.id) return;  // re-clicking same trigger → close only
+  }
+
+  const pop = document.createElement('div');
+  pop.className = 'hero-example-popover';
+  pop.dataset.exampleId = ex.id;
+
+  const kws = (ex.design_keywords || []).map(k =>
+    `<span class="hep-kw">${k}</span>`
+  ).join('');
+  const lifts = (ex.good_for_lift || []).map(k =>
+    `<code>${k}</code>`
+  ).join(' · ');
+
+  pop.innerHTML =
+    `<button class="hep-close" type="button" aria-label="Close">×</button>` +
+    `<div class="hep-title">${ex.name}</div>` +
+    `<div class="hep-tagline">${ex.tagline || ''}</div>` +
+    `<div class="hep-section-label">Claude-engineered prompt</div>` +
+    `<div class="hep-prompt">${ex.prompt}</div>` +
+    (ex.negative_prompt ?
+      `<div class="hep-section-label">Negative prompt</div>` +
+      `<div class="hep-prompt hep-prompt-neg">${ex.negative_prompt}</div>` : '') +
+    (kws ? `<div class="hep-section-label">Design keywords</div>` +
+           `<div class="hep-keywords">${kws}</div>` : '') +
+    (lifts ? `<div class="hep-section-label">Try lifting these</div>` +
+             `<div class="hep-lifts">${lifts}</div>` : '') +
+    `<button class="hep-copy" type="button">⧉ Copy prompt</button>` +
+    `<button class="hep-use primary" type="button">Use this scene →</button>`;
+
+  document.body.appendChild(pop);
+  _examplePopActive = pop;
+
+  // Position relative to the anchor (info button)
+  const r = anchor.getBoundingClientRect();
+  const popW = Math.min(420, window.innerWidth - 24);
+  let left = r.left + r.width / 2 - popW / 2;
+  left = Math.max(12, Math.min(window.innerWidth - popW - 12, left));
+  let top = r.bottom + window.scrollY + 10;
+  pop.style.cssText +=
+    `width:${popW}px;left:${left}px;top:${top}px;position:absolute`;
+
+  // Wire popover buttons
+  pop.querySelector('.hep-close').addEventListener('click', () => {
+    pop.remove();
+    if (_examplePopActive === pop) _examplePopActive = null;
+  });
+  pop.querySelector('.hep-copy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(ex.prompt);
+      const btn = pop.querySelector('.hep-copy');
+      const orig = btn.textContent;
+      btn.textContent = '✓ Copied';
+      setTimeout(() => { btn.textContent = orig; }, 1500);
+    } catch (_) { /* clipboard blocked */ }
+  });
+  pop.querySelector('.hep-use').addEventListener('click', () => {
+    pop.remove();
+    if (_examplePopActive === pop) _examplePopActive = null;
+    loadHeroExample(ex);
+  });
+
+  // Click outside → close
+  setTimeout(() => {
+    const onDocClick = (ev) => {
+      if (!pop.contains(ev.target) && !anchor.contains(ev.target)) {
+        pop.remove();
+        if (_examplePopActive === pop) _examplePopActive = null;
+        document.removeEventListener('click', onDocClick);
+      }
+    };
+    document.addEventListener('click', onDocClick);
+  }, 50);
 }
 
 async function handleFile(file) {
@@ -312,6 +797,14 @@ async function handleFile(file) {
   const d = await r.json();
   state.imageId = d.image_id;
   state.imageWH = [d.w, d.h];
+  // New image → reset transient UI flags so the lift-preview PIP can show
+  // again (it was sticky-dismissed via × on the previous image).
+  state._liftPreviewDismissed = false;
+  // New image → drop any cached auto-detect gallery from a previous upload.
+  state.autoObjects = null;
+  state._autoDetectRunning = false;
+  const ag = document.getElementById('auto-gallery');
+  if (ag) ag.classList.add('hidden');
 
   const url = URL.createObjectURL(file);
   $('#upload-preview').src = url;
@@ -537,6 +1030,29 @@ const STYLE_CATEGORY_ORDER = [
   'photography', 'mood', 'illustration',
 ];
 
+// Strip SD/CLIP weighting noise from a prompt string so it reads cleanly
+// on the style-picker cards.  The raw prompts contain `(((triple)))` and
+// `((double))` parens for token-emphasis weighting — meaningful to the
+// diffusion model, ugly to humans.  We:
+//   1. Drop ALL `(` and `)` characters.
+//   2. Collapse multiple spaces.
+//   3. Trim trailing punctuation noise.
+//   4. Truncate to ~110 chars + ellipsis for grid card readability.
+function prettifyPromptForDisplay(raw, maxLen = 110) {
+  if (!raw) return '';
+  let s = String(raw)
+    .replace(/[()]/g, '')          // drop SD-weighting parens
+    .replace(/\s+/g, ' ')          // collapse whitespace
+    .replace(/\s+,/g, ',')         // tidy " ,"
+    .trim();
+  if (s.length > maxLen) {
+    // Cut at the nearest word boundary so we don't slice a word in half.
+    const cut = s.lastIndexOf(' ', maxLen);
+    s = s.substring(0, cut > 60 ? cut : maxLen).trimEnd() + '…';
+  }
+  return s;
+}
+
 // English-only fallback if /api/styles doesn't include `categories`.
 const STYLE_CATEGORY_FALLBACK = {
   interior:     { label: 'Interior Design',
@@ -611,10 +1127,15 @@ async function loadStyles() {
         card.className = 'style-card';
         card.dataset.id = s.id;
         card.dataset.cat = c;
+        // Strip SD weighting noise from the user-facing description.
+        // The prompt strings contain (((triple))) and ((double)) parens
+        // for CLIP token weighting — meaningful to SD, ugly to humans.
+        // Cleanup: drop all parens, collapse whitespace, take the first
+        // ~120 chars so the card doesn't bloat with long prompt details.
         card.innerHTML = `
           <div class="name">${s.name}</div>
           <div class="cat">${meta.label}</div>
-          <div class="prompt">${s.prompt}</div>
+          <div class="prompt">${prettifyPromptForDisplay(s.prompt)}</div>
         `;
         card.addEventListener('click', () => selectStyle(s, card));
         grid.appendChild(card);
@@ -822,8 +1343,12 @@ function effectiveStrength(style, globalStrength) {
     ? style.recommended_strength
     : 0.65;     // safe fallback if a style preset is missing the field
   const off = intensityOffset(globalStrength);
-  // Clamp so we don't slide off into "nothing happens" or "shape destroyed"
-  return Math.max(0.40, Math.min(0.85, base + off));
+  // Clamp: lower bound prevents "nothing happens" (≤0.40 is identity-ish);
+  // upper bound was 0.85 historically, but this silently capped the heavy
+  // painterly presets (watercolor 0.93, ghibli 0.92) and left their outputs
+  // looking like photos with colour shifts. Raised to 0.95 to honour the
+  // per-preset recommended_strength values from styles.json.
+  return Math.max(0.40, Math.min(0.95, base + off));
 }
 
 // ── Multi-style render: queue all selected styles, show in a grid ───
@@ -1066,6 +1591,20 @@ document.addEventListener('DOMContentLoaded', () => {
       q.value = 'max';
       console.log('[bootstrap] Quality dropdown was empty — forced to max');
     }
+  }
+
+  // Wire the lift-preview ✕ close button.  Sets a sticky dismissal flag
+  // checked in renderLiftPreview so the PIP stays hidden until the next
+  // fresh segmentation (cleared on new image upload / category change).
+  const liftCloseBtn = document.getElementById('lift-preview-close');
+  const liftWrap = document.getElementById('lift-preview');
+  if (liftCloseBtn && liftWrap) {
+    liftCloseBtn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      ev.preventDefault();
+      state._liftPreviewDismissed = true;
+      liftWrap.classList.add('hidden');
+    });
   }
 });
 
@@ -1311,6 +1850,47 @@ function hideUpscaleOverlay() {
 }
 
 
+/* Click-flash diagnostic — a blue ring that pulses at the exact viewport
+   coordinate where the user clicked.  Distinct colour from the orange
+   brush hover cursor so the user can tell them apart at a glance.
+   Self-cleans after ~800 ms.  Used to disambiguate "mask offset bug"
+   reports — if the flash lands where you clicked but the mask appears
+   elsewhere, the bug is downstream of clientToImage. */
+function showClickFlash(clientX, clientY) {
+  const flash = document.createElement('div');
+  flash.style.cssText = `
+    position: fixed;
+    left: ${clientX - 12}px;
+    top: ${clientY - 12}px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 2px solid #4ea1ff;
+    background: rgba(78, 161, 255, 0.30);
+    box-shadow: 0 0 16px rgba(78, 161, 255, 0.60);
+    pointer-events: none;
+    z-index: 9999;
+    animation: click-flash 0.8s cubic-bezier(.2,.8,.2,1) forwards;
+  `;
+  document.body.appendChild(flash);
+  setTimeout(() => flash.remove(), 850);
+}
+
+// One-time injection of the flash keyframes.
+(function injectClickFlashCSS() {
+  if (document.getElementById('click-flash-keyframes')) return;
+  const style = document.createElement('style');
+  style.id = 'click-flash-keyframes';
+  style.textContent = `
+    @keyframes click-flash {
+      0%   { transform: scale(0.4); opacity: 1; }
+      40%  { transform: scale(1.6); opacity: 0.85; }
+      100% { transform: scale(2.8); opacity: 0; }
+    }
+  `;
+  document.head.appendChild(style);
+})();
+
 // ── Step 6 — click + interact ───────────────────────────────────────
 function initSourceCanvas() {
   const img = new Image();
@@ -1350,9 +1930,36 @@ async function onCanvasClick(ev) {
   const x = Math.round((ev.clientX - r.left) / r.width  * state.imageWH[0]);
   const y = Math.round((ev.clientY - r.top)  / r.height * state.imageWH[1]);
 
-  // Modifier-key dispatch: shift = add, cmd/ctrl = subtract → multi-mask.
+  // ── Click diagnostics (only logs when there's a real translation issue) ──
+  // If the user reports "mask doesn't land where I clicked", this trace
+  // tells us whether the coord-translation is wrong or the cursor is just
+  // a misleading hover indicator.  Read it in DevTools → Console.
+  console.debug(
+    '[click→img] viewport (%d,%d) | overlay rect %dx%d at (%d,%d) | imageWH %dx%d | → image (%d,%d)',
+    Math.round(ev.clientX), Math.round(ev.clientY),
+    Math.round(r.width), Math.round(r.height),
+    Math.round(r.left), Math.round(r.top),
+    state.imageWH[0], state.imageWH[1],
+    x, y
+  );
+
+  // Visible click-flash — a blue pulse at the EXACT image coord SAM is
+  // about to receive.  If this lands somewhere different from where the
+  // user thinks they clicked, that's the actual bug location.  If it
+  // matches the click but the resulting mask is elsewhere, the bug is
+  // in SAM 2 itself or the mask rendering, not coord translation.
+  showClickFlash(ev.clientX, ev.clientY);
+
+  // Modifier-key dispatch (Photoshop / Figma / Illustrator convention):
+  //   Shift+click  → add point   (industry-standard "add to selection")
+  //   Alt+click    → sub point   (industry-standard "subtract from selection")
   // Plain click → single-object flow with granularity slider.
-  if (ev.shiftKey || ev.metaKey || ev.ctrlKey) {
+  // NOTE: We deliberately do NOT use Cmd/Ctrl as a modifier — those are
+  // OS-reserved (Cmd+click = "open in new tab" in browsers) and using
+  // them for app-level editing breaks user muscle memory.  Alt/Option is
+  // the universal "subtract" modifier across Photoshop, Figma, Sketch,
+  // Illustrator, GIMP, and the official SAM demos.
+  if (ev.shiftKey || ev.altKey) {
     return await onCanvasClickMulti(x, y, ev.shiftKey ? 'add' : 'sub');
   }
 
@@ -1386,10 +1993,23 @@ async function onCanvasClick(ev) {
 
   // Cache all 11 SDF-interpolated levels for the slider
   state.granLevels = d.levels || [];
-  state.granIdx = d.default_idx ?? 0;
+  // Default to object-level (mid-stack), not part-level.  Server returns
+  // default_idx ≈ 5 now (paper §5.60); fallback to half the stack length
+  // if the server response is older / missing the field.
+  state.granIdx = d.default_idx ?? Math.floor(state.granLevels.length / 2);
 
-  // Show the slider (was hidden until first click)
+  // Show the slider (was hidden until first click).  Also undo any
+  // auto-tile-mode CSS that hid the slider — if the user previously
+  // picked from the gallery and now switched to manual click, the
+  // slider must be visible again for granularity adjustment.
   $('#gran-row').classList.remove('hidden');
+  const _slider = $('#gran-slider'); if (_slider) _slider.style.display = '';
+  const _readout = $('#gran-readout'); if (_readout) _readout.style.display = '';
+  document.querySelectorAll('#gran-row .gran-anchor').forEach(el => {
+    el.style.display = '';
+  });
+  const _confirm = $('#gran-confirm');
+  if (_confirm) _confirm.textContent = 'Use this mask →';
   $('#gran-slider').max = state.granLevels.length - 1;
   $('#gran-slider').value = state.granIdx;
   updateGranReadout();
@@ -1452,16 +2072,41 @@ async function classifyAndRoute() {
     }
     if (needPromote) {
       qHint.innerHTML =
-        `<span class="qh-icon">💡</span>` +
-        `<span class="qh-text">Soft object detected — TripoSR struggles with cushions/blankets ` +
-        `(produces hollow shells). <strong>Best Quality (InstantMesh)</strong> handles these much better.</span>` +
-        `<button type="button" class="qh-cta primary" id="quality-hint-switch">Switch to Best Quality</button>`;
+        `<span class="qh-icon">⚠️</span>` +
+        `<span class="qh-text"><strong>Soft object detected (${d.category}).</strong> ` +
+        `TripoSR's single-view triplane produces hollow shells on cushions / blankets / sofas. ` +
+        `Switch to <strong>Best Quality (InstantMesh)</strong> for proper volumetric reconstruction. ` +
+        `<span style="opacity:.65">Auto-switched.</span></span>` +
+        `<button type="button" class="qh-cta primary" id="quality-hint-switch">Use Best Quality</button>`;
       qHint.classList.remove('hidden');
+      // Auto-promote: actually flip the dropdown for the user.  They can
+      // still override afterwards by manually changing the select.  This
+      // is friendlier than just SHOWING a banner that they ignore — by
+      // the time they read the result they've already burned a lift run.
+      if (qSel && qSel.value !== 'best-quality') {
+        qSel.value = 'best-quality';
+        try { qSel.dispatchEvent(new Event('change')); } catch (_) {}
+      }
       bind('#quality-hint-switch', 'click', () => {
+        // 1. Switch the quality dropdown to Best Quality (may already be
+        // there from auto-promote — that's a no-op).
         if (qSel) {
           qSel.value = 'best-quality';
           qSel.dispatchEvent(new Event('change'));
-          qHint.classList.add('hidden');
+        }
+        qHint.classList.add('hidden');
+        // 2. Auto-click "Use this mask →" so the user doesn't have to
+        // hunt for the next button.  The button label "Use Best Quality"
+        // implies a single-action flow; without this the button just
+        // hides the banner with no visible effect when dropdown is
+        // already on best-quality (the auto-switch path).  Triggering
+        // gran-confirm here jumps the user straight to the confirm
+        // panel → Run flow.
+        const useBtn = document.getElementById('gran-confirm');
+        if (useBtn && !useBtn.disabled) {
+          // Tiny delay so the user sees the banner dismiss + dropdown
+          // change visually before the next pane scrolls into view.
+          setTimeout(() => useBtn.click(), 120);
         }
       });
     } else {
@@ -2157,7 +2802,27 @@ async function onLift(forceQuality = null) {
       }
       debugWrap.classList.remove('hidden');
     } else {
-      debugWrap.classList.add('hidden');
+      // Empty case — instead of hiding silently, show a diagnostic so the
+      // user knows WHY the 8-view grid is missing.  Common causes:
+      //   • Lift went via InstantMesh remote (no triplane → no debug views)
+      //   • TripoSR's model.render() crashed (logged in server stderr)
+      //   • Quality was "fast" (flat-panel mode skips multi-view)
+      const method = (d.method || '').toLowerCase();
+      let reason;
+      if (method.includes('instantmesh')) {
+        reason = `InstantMesh path doesn't produce a triplane — multi-view debug grid only available on TripoSR (Max).`;
+      } else if (d.auto_flat) {
+        reason = `Flat-panel mode skips multi-view — flip "Flat panel" off and re-lift to see debug views.`;
+      } else {
+        reason = `Multi-view render failed at runtime (model.render crashed). Check Mac server.py log for the warning.`;
+      }
+      debugGrid.innerHTML =
+        `<div style="grid-column:1/-1;padding:14px 16px;` +
+        `background:rgba(255,159,10,0.08);` +
+        `border:1px dashed rgba(255,159,10,0.40);` +
+        `border-radius:8px;color:#ffb672;font-size:12px;line-height:1.5">` +
+        `<strong>8-view debug grid unavailable.</strong> ${reason}</div>`;
+      debugWrap.classList.remove('hidden');
     }
   }
 }
@@ -2520,6 +3185,10 @@ function renderLiftPreview() {
   const target = $('#lift-preview-canvas');
   const meta = $('#lift-preview-meta');
   if (!src || !overlay || !wrap || !target || !state.imageWH) return;
+
+  // Respect user dismissal: if they clicked ✕, keep it hidden until the
+  // next fresh segmentation (cleared in onCanvasClick / new image upload).
+  if (state._liftPreviewDismissed) return;
   const W = state.imageWH[0], H = state.imageWH[1];
 
   // Read overlay alpha to find mask bbox
@@ -2710,7 +3379,9 @@ function bindBrushCanvas() {
   // ── Pointer / mouse handlers ────────────────────────────────────────
   overlay.addEventListener('mousedown', (ev) => {
     if (!state.imageId || state._busy) return;
-    if (!(ev.shiftKey || ev.metaKey || ev.ctrlKey)) return;  // plain click → handled elsewhere
+    // Shift+drag = brush add, Alt+drag = brush erase. (Cmd/Ctrl removed —
+    // those are OS-reserved and conflict with browser shortcuts.)
+    if (!(ev.shiftKey || ev.altKey)) return;  // plain click → handled elsewhere
     ev.preventDefault();
     local.down = true;
     local.started = false;
@@ -2722,8 +3393,8 @@ function bindBrushCanvas() {
   });
 
   overlay.addEventListener('mousemove', (ev) => {
-    // Cursor visualisation: shows whenever shift/cmd is held over canvas
-    if (ev.shiftKey || ev.metaKey || ev.ctrlKey) {
+    // Cursor visualisation: shows whenever shift/alt is held over canvas
+    if (ev.shiftKey || ev.altKey) {
       const mode = ev.shiftKey ? 'add' : 'remove';
       showCursor(ev, mode);
     } else {

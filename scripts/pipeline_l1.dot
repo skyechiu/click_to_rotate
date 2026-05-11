@@ -1,0 +1,48 @@
+digraph L1 {
+  rankdir=LR; ranksep=0.45; nodesep=0.30;
+  bgcolor="#E6F0F8";
+  node [fontname="Times-Roman", fontsize=11, shape=box,
+        style="filled,rounded", color="#1F4E79", fillcolor="white",
+        margin="0.12,0.07"];
+  edge [fontname="Times-Italic", fontsize=9, color="#0F1014",
+        arrowsize=0.7];
+  labelloc="t";
+  label=<<B><FONT POINT-SIZE="14" COLOR="#1F4E79">Layer 1 — Understand</FONT></B>>;
+
+  photo [label="User photo"];
+  exif [label="EXIF fix +\nHEIC decode"];
+  rgb [label="Working RGB\n(1536 px)"];
+  blip [label="BLIP / Claude"];
+  depth [label="Depth Anything V2"];
+  canny [label="Canny edges"];
+  raw_cap [label="raw caption (~244 w)\nmaterial / colour /\nlighting descriptors"];
+  sanitise [label="SANITISE\nregex strip\nmaterial / colour /\nlighting adjectives"];
+  san_cap [label="sanitised caption\n(~116 w)"];
+  image_id [label="image_id\n16-bit hex,\ncached for session",
+            style="filled,dashed,rounded", color="#7A7A82",
+            fontsize=9];
+
+  // outputs
+  rgb_out [label="RGB\ntensor", shape=box, color="#1F4E79",
+           fillcolor="#FFFFFF", fontname="Times-Bold"];
+  text_out [label="text\nprompt", shape=box, color="#1F4E79",
+            fillcolor="#FFFFFF", fontname="Times-Bold"];
+  depth_cond [label="depth\ncondition", shape=box, color="#1F4E79",
+              fillcolor="#FFFFFF", fontname="Times-Bold"];
+  edge_cond [label="edge\ncondition", shape=box, color="#1F4E79",
+             fillcolor="#FFFFFF", fontname="Times-Bold"];
+
+  photo -> exif [label="input image"];
+  photo -> image_id [style="dashed", color="#7A7A82"];
+  exif -> rgb [label="working RGB"];
+  rgb -> blip;
+  rgb -> depth;
+  rgb -> canny;
+  blip -> raw_cap [label="raw caption"];
+  raw_cap -> sanitise;
+  sanitise -> san_cap;
+  rgb -> rgb_out [style="dotted"];
+  san_cap -> text_out;
+  depth -> depth_cond;
+  canny -> edge_cond;
+}

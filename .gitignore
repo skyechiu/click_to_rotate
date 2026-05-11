@@ -5,7 +5,7 @@ __pycache__/
 .Python
 *.egg-info/
 
-# Project caches (大文件 + 个人)
+# Project caches (big files + personal)
 cache/
 *.splat
 *.obj
@@ -28,3 +28,32 @@ Thumbs.db
 .env
 .env.local
 .~*
+
+# Paper — kept private, not on GitHub
+critical_reflective_paper_draft.*
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.tex
+*.toc
+build.log
+render.log
+
+# Paper figures (paper-only, large)
+static/paper-figures/
+
+# Stray empty-name files
+"static/paper-figures/  .png"
+"static/paper-figures/ .png"
+
+# Submission bundle (built artefact, lives elsewhere, never pushed)
+SkyeChiu_MSc_GenAI_Submission_2026/
+
+# dist / experiments — local build outputs
+dist/
+experiments/

@@ -1,0 +1,39 @@
+digraph L2 {
+  rankdir=LR; ranksep=0.40; nodesep=0.25;
+  bgcolor="#E1EEDC";
+  node [fontname="Times-Roman", fontsize=11, shape=box,
+        style="filled,rounded", color="#2F7D32", fillcolor="white",
+        margin="0.12,0.07"];
+  edge [fontname="Times-Italic", fontsize=9, color="#0F1014",
+        arrowsize=0.7];
+  labelloc="t";
+  label=<<B><FONT POINT-SIZE="14" COLOR="#2F7D32">Layer 2 — Generate (× 3 parallel candidates)</FONT></B>>;
+
+  in_text [label="text prompt", color="#1F4E79", fontname="Times-Bold"];
+  in_rgb [label="RGB tensor", color="#1F4E79", fontname="Times-Bold"];
+  in_d [label="depth + edge cond.", color="#1F4E79", fontname="Times-Bold"];
+
+  compel [label="Compel\nlong-prompt encoder\ncaption + style + negative"];
+  cnet [label="ControlNet\ndepth + edge"];
+  sd [label="SD-1.5 +\nRealistic Vision V5.1\nimg2img · strength 0.74–0.95"];
+  cands [label="3 candidate images\n@ 768 px", shape=box3d,
+         fillcolor="#F2F2F0"];
+  pick [label="user picks 1", color="#9E7B16",
+        fillcolor="#FFF5DD", fontname="Times-Bold"];
+  rerender [label="re-render @ 1536 px",
+            color="#9E7B16", fillcolor="#FFF5DD"];
+  scene [label="WORKING SCENE\n(passed to Layer 3)",
+         color="#2F7D32", fillcolor="#2F7D32",
+         fontcolor="white", fontsize=12, fontname="Times-Bold"];
+
+  in_text -> compel;
+  compel -> sd [label="encoded prompt"];
+  in_rgb -> sd;
+  in_d -> cnet;
+  cnet -> sd [style="dotted", color="#7A7A82",
+              label="condition", fontcolor="#7A7A82"];
+  sd -> cands [label="img2img"];
+  cands -> pick;
+  pick -> rerender [label="selected\ncandidate"];
+  rerender -> scene [label="high-res scene"];
+}

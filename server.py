@@ -72,7 +72,7 @@ except Exception as _heif_err:    # noqa: BLE001
     _HEIF_IMPORT_ERR = repr(_heif_err)
 
 from pipeline.common import CACHE_DIR, ROOT, SCRATCH, auto_device
-from pipeline.click_segment import click_to_candidates
+from pipeline.click_segment import click_to_candidates, auto_detect_objects
 from pipeline.object_isolate import isolate_object
 from pipeline.lift_to_splat import lift_to_splat
 from pipeline.lift_to_splat_v2 import lift_to_splat_v2
@@ -87,6 +87,92 @@ from pipeline import caption as caption_mod
 logging.basicConfig(level=logging.INFO,
                     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 log = logging.getLogger("server")
+
+# ──────────────────────────────────────────────────────────────────────────
+# Memory hygiene utilities
+# ──────────────────────────────────────────────────────────────────────────
+# The full ML stack (Depth Anything V2 + BLIP-Large + SD-1.5 + ControlNet
+# + Realistic Vision + SAM 2 + TripoSR + Compel + LaMa) parks ~10 GB of
+# resident memory after a single full pass through the pipeline.  On a
+# 16 GB Mac that's enough — combined with Chrome, Cursor, Claude Desktop,
+# Cloudflared, and an SSH tunnel — to push the system into swap and
+# trigger the spinning beach-ball lockup we hit twice in a row.
+#
+# Three-pronged fix:
+#   1. LIGHTWEIGHT=1 env var → skip heavy import side-effects so the
+#      front-end / paper / CSS work can run without paying the model tax.
+#      Endpoints that need the skipped models return a clear 503.
+#   2. _release_caches() called after every heavy endpoint (lift /
+#      stylize / erase / replace) → torch.mps.empty_cache() + gc.collect()
+#      reclaims MPS metal-side buffers that PyTorch otherwise hoards.
+#   3. POST /api/release_models → on-demand "drop everything" reset that
+#      the front-end (or curl, or just typing it in the address bar) can
+#      hit when the user wants the Mac back.
+LIGHTWEIGHT = os.environ.get("LIGHTWEIGHT", "0") == "1"
+if LIGHTWEIGHT:
+    log.warning(
+        "LIGHTWEIGHT=1 — heavy ML endpoints (lift / stylize / erase / "
+        "replace / classify / caption / depth) will return 503.  "
+        "Front-end, hero examples, and static assets work normally.  "
+        "Unset LIGHTWEIGHT and restart for full ML stack.")
+
+
+def _release_caches() -> None:
+    """Drop any cached intermediate tensors and force Python GC.
+
+    Called at the end of heavy endpoints so the Mac's resident set
+    doesn't grow monotonically across multiple lifts in one session.
+    Safe to call regardless of which backend (CPU / MPS / CUDA) is in
+    use — each branch silently no-ops when the backend isn't present.
+    """
+    import gc
+    gc.collect()
+    try:
+        import torch
+        if hasattr(torch, "mps") and torch.backends.mps.is_available():
+            torch.mps.empty_cache()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+    except Exception:    # noqa: BLE001 — best-effort
+        pass
+
+
+def _release_all_models() -> dict[str, Any]:
+    """Drop every cached model singleton across the pipeline modules.
+
+    Each pipeline module caches its loaded model in a module-level global
+    (e.g. ``stylize._pipe``, ``caption._BLIP``, ``click_segment._SAM``).
+    We poke at those globals by name so re-import isn't required — the
+    next call to the corresponding endpoint will re-load on demand.
+
+    Returns a dict of {module: was_loaded} so the front-end can show
+    which models actually got released.
+    """
+    import gc
+    released: dict[str, bool] = {}
+    # (module, attribute_name) pairs.  Add new ones here as pipeline
+    # modules grow.  Missing attrs are ignored — graceful degradation.
+    targets = [
+        ("pipeline.stylize",        ["_pipe", "_PIPE", "PIPE", "_compel"]),
+        ("pipeline.caption",        ["_BLIP", "_blip", "BLIP", "_processor"]),
+        ("pipeline.click_segment",  ["_SAM", "_sam", "SAM", "_predictor"]),
+        ("pipeline.lift_to_splat",  ["_TSR", "_tsr", "TSR_MODEL", "_model"]),
+        ("pipeline.classify",       ["_CLIP", "_clip", "CLIP_MODEL"]),
+        ("pipeline.erase",          ["_LAMA", "_lama", "LAMA"]),
+        ("pipeline.replace",        ["_PIPE", "_pipe", "PIPE"]),
+    ]
+    import sys
+    for mod_name, attrs in targets:
+        m = sys.modules.get(mod_name)
+        if m is None:
+            continue
+        for a in attrs:
+            if hasattr(m, a) and getattr(m, a) is not None:
+                setattr(m, a, None)
+                released[f"{mod_name}.{a}"] = True
+    gc.collect()
+    _release_caches()
+    return released
 
 # In-memory image registry (keep things simple — no DB for the demo).
 # Each entry: {"rgb": np.ndarray, "name": str, "splat_path": Path | None}
@@ -407,30 +493,73 @@ def index():
 @app.get("/api/health")
 def health():
     from pipeline import depth_adapter
-    # Probe BLIP: try to acquire the captioner pipeline.  If it loads,
-    # report the model id; if it fails, report the failure reason so we
-    # can diagnose without digging through logs.
+    # In LIGHTWEIGHT mode we skip the BLIP probe — loading the captioner
+    # pipeline just to check health defeats the entire purpose of the flag
+    # (it would pull ~990 MB of BLIP weights into RAM even in dev mode).
     blip_status: dict[str, Any] = {"available": False, "model": None, "error": None}
+    if LIGHTWEIGHT:
+        blip_status["error"] = "skipped — LIGHTWEIGHT=1"
+    else:
+        # Probe BLIP: try to acquire the captioner pipeline.  If it loads,
+        # report the model id; if it fails, report the failure reason so we
+        # can diagnose without digging through logs.
+        try:
+            pipe = caption_mod._get_caption_pipe()
+            if pipe is not None:
+                blip_status["available"] = True
+                try:
+                    blip_status["model"] = getattr(pipe.model, "name_or_path",
+                                                    str(type(pipe.model)))
+                except Exception:    # noqa: BLE001
+                    pass
+            else:
+                blip_status["error"] = "captioner pipeline returned None — see server log"
+        except Exception as e:    # noqa: BLE001
+            blip_status["error"] = f"{type(e).__name__}: {e}"
+
+    # Resident memory snapshot (best-effort, psutil-free) so we can spot
+    # the runaway-RAM situation that crashed the user's Mac twice.
+    rss_mb: float | None = None
     try:
-        pipe = caption_mod._get_caption_pipe()
-        if pipe is not None:
-            blip_status["available"] = True
-            try:
-                blip_status["model"] = getattr(pipe.model, "name_or_path",
-                                                str(type(pipe.model)))
-            except Exception:    # noqa: BLE001
-                pass
-        else:
-            blip_status["error"] = "captioner pipeline returned None — see server log"
-    except Exception as e:    # noqa: BLE001
-        blip_status["error"] = f"{type(e).__name__}: {e}"
+        import resource
+        ru = resource.getrusage(resource.RUSAGE_SELF)
+        # On macOS ru_maxrss is bytes; on Linux it's KB. Detect by magnitude.
+        rss = ru.ru_maxrss
+        rss_mb = rss / (1024 * 1024) if rss > 1_000_000 else rss / 1024
+    except Exception:    # noqa: BLE001
+        pass
+
     return {
         "device": auto_device(),
+        "lightweight": LIGHTWEIGHT,
+        "rss_mb": round(rss_mb, 1) if rss_mb is not None else None,
         "scratch_dir": str(SCRATCH),
         "cache_dir": str(CACHE_DIR),
         "n_sessions": len(SESSIONS),
-        "depth_bridge": depth_adapter.status(),
+        "depth_bridge": depth_adapter.status() if not LIGHTWEIGHT else "skipped",
         "blip_caption": blip_status,
+    }
+
+
+@app.post("/api/release_models")
+def release_models():
+    """Drop every cached ML model + free MPS / CUDA memory immediately.
+
+    For users developing on a memory-constrained Mac: hit this endpoint
+    when the Mac feels sluggish to reclaim ~10 GB of resident model
+    weights without restarting the server.  Each subsequent endpoint
+    call re-loads its own model on demand.
+
+    Front-end exposes this as the "Free ML memory" button in the dev
+    panel; you can also trigger it from the terminal:
+        curl -X POST http://localhost:8000/api/release_models
+    """
+    released = _release_all_models()
+    return {
+        "ok": True,
+        "released": released,
+        "count": len(released),
+        "note": "Models will re-load on next use of their endpoint.",
     }
 
 
@@ -516,6 +645,18 @@ def _encode_mask_b64(mask: np.ndarray) -> str:
     return base64.b64encode(buf.getvalue()).decode("ascii")
 
 
+def _require_full_stack(endpoint: str) -> None:
+    """Raise 503 if the server is running in LIGHTWEIGHT mode.
+
+    Centralised so we don't repeat the message string per-endpoint and
+    so the front-end gets a uniform error shape it can match on.
+    """
+    if LIGHTWEIGHT:
+        raise HTTPException(503,
+            f"Server in LIGHTWEIGHT mode — {endpoint} disabled.  "
+            f"Restart without LIGHTWEIGHT=1 to enable ML endpoints.")
+
+
 @app.post("/api/click")
 def click(req: ClickReq):
     """Click → SAM2 candidates → SDF-interpolated granularity levels.
@@ -524,6 +665,7 @@ def click(req: ClickReq):
     the session so the granularity slider, classify, lift, erase, and
     replace endpoints can all read the *currently-selected* mask cheaply.
     """
+    _require_full_stack("click / SAM 2 segmentation")
     sess = _need_session(req.image_id)
     img = sess["rgb"]
     if not (0 <= req.x < img.shape[1] and 0 <= req.y < img.shape[0]):
@@ -544,7 +686,16 @@ def click(req: ClickReq):
         "coverage": lvl.coverage,
     } for lvl in levels]
 
-    default_idx = 0
+    # default_idx — which of the 11 SDF-interpolated granularity levels we
+    # surface as the initial selection.  Changed from 0 (part-level, e.g.
+    # a single cushion when user clicks a sofa) to 5 (object-level mid-range,
+    # e.g. the whole sofa).  Quick patch toward the "click any part of an
+    # object → get the whole object" UX goal.  See paper §5.60 for the
+    # full CLIP-guided auto-selection plan that supersedes this heuristic.
+    # If the SDF-interpolated stack has fewer than 11 levels (some inputs
+    # produce 8-9 due to mask collapse at extreme thresholds), pick the
+    # mid-point so we still default to "object" rather than "part".
+    default_idx = min(5, max(0, len(levels) // 2))
     sess["mask_candidates"] = candidates
     sess["last_levels"] = levels
     sess["last_mask"] = levels[default_idx].mask
@@ -582,6 +733,7 @@ class ClickExtendReq(BaseModel):
 def click_extend(req: ClickExtendReq):
     """Extend the cached mask: shift-click ORs in a new object,
     cmd-click ANDs out (subtracts) part of an existing selection."""
+    _require_full_stack("click_extend / SAM 2")
     sess = _need_session(req.image_id)
     img = sess["rgb"]
     if not (0 <= req.x < img.shape[1] and 0 <= req.y < img.shape[0]):
@@ -625,6 +777,111 @@ def click_extend(req: ClickExtendReq):
     }
 
 
+# ──────────────────────────────────────────────────────────────────────────
+# Auto-detect — gallery-style multi-object selection (paper §5.62)
+# ──────────────────────────────────────────────────────────────────────────
+class AutoDetectReq(BaseModel):
+    image_id: str
+    max_objects: int = 12
+
+
+@app.post("/api/auto_detect")
+def auto_detect(req: AutoDetectReq):
+    """Run SAM 2 AutomaticMaskGenerator on the whole image, return up to
+    ``max_objects`` curated, CLIP-labelled object candidates.
+
+    Used by the front-end's "Auto-detected objects" gallery in Step 6.
+    Each entry can be picked → its mask becomes the working selection
+    → user proceeds to Lift just like a click-segment did.
+
+    Cost: one full SAM 2 auto-mask pass per image (≈8-12 s on Mac MPS).
+    Result is cached on the session under ``sess["auto_objects"]`` so
+    re-opening the gallery is instant.
+    """
+    _require_full_stack("auto_detect / SAM 2 AutomaticMaskGenerator")
+    sess = _need_session(req.image_id)
+    img = sess["rgb"]
+
+    # Cache hit? Skip the (slow) re-detection.
+    cached = sess.get("auto_objects")
+    if cached:
+        log.info("auto_detect: cache hit for image %s — returning %d objects.",
+                 req.image_id, len(cached))
+        return {"objects": cached, "from_cache": True}
+
+    objs = auto_detect_objects(img, max_objects=req.max_objects)
+    if not objs:
+        log.warning("auto_detect: returned 0 objects (SAM 2 unavailable or "
+                    "filter dropped everything).")
+        return {"objects": [], "from_cache": False,
+                "warning": "SAM 2 auto-mask returned no usable objects. "
+                           "Falling back to manual click selection."}
+
+    # Serialise: convert numpy masks to base64 PNG, drop bulky bool arrays.
+    payload = []
+    for o in objs:
+        payload.append({
+            "mask_b64": _encode_mask_b64(o["mask"]),
+            "bbox": list(o["bbox"]),
+            "area_px": o["area_px"],
+            "area_frac": round(o["area_frac"], 4),
+            "stability_score": round(o["stability_score"], 3),
+            "predicted_iou": round(o["predicted_iou"], 3),
+            "label": o.get("label", "object"),
+            "confidence": round(o.get("confidence", 0.0), 3),
+            "category": o.get("category", "_unknown"),
+        })
+
+    sess["auto_objects"] = payload
+    log.info("auto_detect: %d objects detected, top labels: %s",
+             len(payload),
+             ", ".join(f"{p['label']}({p['confidence']:.2f})"
+                       for p in payload[:5]))
+    _release_caches()
+    return {"objects": payload, "from_cache": False}
+
+
+class UseAutoMaskReq(BaseModel):
+    image_id: str
+    object_idx: int
+
+
+@app.post("/api/use_auto_mask")
+def use_auto_mask(req: UseAutoMaskReq):
+    """Promote one auto-detected object's mask to ``sess["last_mask"]`` so
+    downstream endpoints (classify, lift, erase, replace) see it as the
+    current selection, exactly as if the user had click-segmented it.
+
+    The /api/classify, /api/lift, /api/erase, /api/replace endpoints all
+    read `sess["last_mask"]` to know what the user wants to operate on.
+    Auto-detect tiles bypass the SAM click flow, so without this endpoint
+    classify returns 400 ("click first; no cached mask"). This endpoint
+    is the one-line bridge.
+    """
+    sess = _need_session(req.image_id)
+    objs = sess.get("auto_objects") or []
+    if not (0 <= req.object_idx < len(objs)):
+        raise HTTPException(400, f"object_idx {req.object_idx} out of range "
+                                  f"(0..{len(objs)-1})")
+    obj = objs[req.object_idx]
+    # Decode the cached mask_b64 back to a bool array.
+    mask_bytes = base64.b64decode(obj["mask_b64"])
+    mask = np.array(Image.open(io.BytesIO(mask_bytes)).convert("L")) > 127
+    sess["last_mask"] = mask
+    sess["last_bbox"] = tuple(obj["bbox"])
+    log.info("use_auto_mask: promoted object %d (label=%r conf=%.2f area=%.1f%%) "
+             "to working mask.",
+             req.object_idx, obj["label"], obj["confidence"],
+             obj["area_frac"] * 100)
+    return {
+        "ok": True,
+        "label": obj["label"],
+        "confidence": obj["confidence"],
+        "category": obj["category"],
+        "area_frac": obj["area_frac"],
+    }
+
+
 @app.post("/api/granularity_select")
 def granularity_select(req: GranSelectReq):
     sess = _need_session(req.image_id)
@@ -648,6 +905,7 @@ def classify(req: ClassifyReq):
     Routes the user to the best lift_to_splat config: flat plane for paintings/
     floors, multi-view for furniture, Zero123 for small objects, etc.
     """
+    _require_full_stack("classify / CLIP zero-shot")
     sess = _need_session(req.image_id)
     img = sess["rgb"]
     mask = sess.get("last_mask")
@@ -699,7 +957,14 @@ def lift(req: LiftReq):
     Mask coordinates are pixel-aligned between original and stylized
     (stylize preserves geometry exactly via depth ControlNet), so we can
     safely substitute the RGB source.
+
+    LIGHTWEIGHT mode: refuse the lift up-front so we don't load TripoSR
+    weights (~700 MB) into a memory-constrained dev session.
     """
+    if LIGHTWEIGHT:
+        raise HTTPException(503,
+            "Server in LIGHTWEIGHT mode — lift disabled.  "
+            "Restart without LIGHTWEIGHT=1 to enable 3D lift.")
     sess = _need_session(req.image_id)
     # Use the working image (could be stylized) only for shape / size checks
     img_for_shape = sess["rgb"]
@@ -919,7 +1184,7 @@ def lift(req: LiftReq):
         if view_stem and fname:
             view_urls.append(f"/views/{view_stem}/{fname}")
 
-    return {
+    response_payload = {
         "splat_url": f"/splat/{req.image_id}.splat",
         "n_points": info["n_points"],
         "bbox": list(info["bbox"]),
@@ -930,6 +1195,11 @@ def lift(req: LiftReq):
         "auto_flat": auto_flat,
         "view_urls": view_urls,
     }
+    # Hand back MPS / CUDA buffers PyTorch was holding for the lift step.
+    # On a Mac with 16 GB this is the difference between 8 GB resident
+    # (steady) and 12+ GB resident (climbing toward swap → freeze).
+    _release_caches()
+    return response_payload
 
 
 @app.get("/api/styles")
@@ -950,6 +1220,7 @@ def styles():
 @app.post("/api/depth")
 def depth(req: DepthReq):
     """Compute a depth map for the uploaded photo and return it as a PNG."""
+    _require_full_stack("depth / Depth Anything V2")
     sess = _need_session(req.image_id)
     img = sess["rgb"]
 
@@ -1059,7 +1330,8 @@ def depth(req: DepthReq):
     # diffusion prompt to the actual scene type ("a kitchen ...", "a
     # bathroom ...") so cyberpunk-kitchen renders as a kitchen, not a
     # corridor.  User can edit this caption later via /api/caption.
-    if not sess.get("caption"):
+    # Skip in LIGHTWEIGHT mode — BLIP-Large is ~990 MB.
+    if not sess.get("caption") and not LIGHTWEIGHT:
         try:
             sess["caption"] = caption_mod.caption_image(img)
         except Exception as e:    # noqa: BLE001
@@ -1386,7 +1658,14 @@ def stylize(req: StylizeReq):
 
     Defaults to img2img mode (original image as init) → tight pixel-level
     structure preservation, no rough edges, no geometric drift.
+
+    LIGHTWEIGHT mode: refuse — SD-1.5 + Realistic Vision + ControlNet
+    weighs ~6-8 GB and is the single biggest memory offender.
     """
+    if LIGHTWEIGHT:
+        raise HTTPException(503,
+            "Server in LIGHTWEIGHT mode — stylize disabled.  "
+            "Restart without LIGHTWEIGHT=1 to enable style transfer.")
     sess = _need_session(req.image_id)
     img = sess["rgb"]
 
@@ -1499,7 +1778,7 @@ def stylize(req: StylizeReq):
     sess["active_style"] = req.style_id
     buf = io.BytesIO()
     Image.fromarray(out).save(buf, format="PNG")
-    return {
+    response_payload = {
         "stylized_b64": base64.b64encode(buf.getvalue()).decode("ascii"),
         "fallback": info["fallback"],
         "fallback_reason": info.get("fallback_reason"),
@@ -1510,6 +1789,11 @@ def stylize(req: StylizeReq):
         "upscale": info["upscale"],
         "out_size": info.get("out_size"),
     }
+    # SD-1.5 + ControlNet are the single biggest MPS-buffer hoarders in
+    # the pipeline.  Drop their intermediate caches so the next stylize
+    # call doesn't push us over the swap threshold.
+    _release_caches()
+    return response_payload
 
 
 class UseStylizedReq(BaseModel):
@@ -1551,6 +1835,9 @@ def replace(req: ReplaceReq):
     promote the result as the new working scene so the user can chain
     edits (replace → replace → ...).
     """
+    if LIGHTWEIGHT:
+        raise HTTPException(503,
+            "Server in LIGHTWEIGHT mode — replace disabled.")
     sess = _need_session(req.image_id)
     img = sess["rgb"]
     mask_bytes = base64.b64decode(req.mask_b64)
@@ -1594,6 +1881,9 @@ def replace(req: ReplaceReq):
 @app.post("/api/erase")
 def erase(req: EraseReq):
     """Object removal + auto-fill (SD inpaint, fallback to TELEA)."""
+    if LIGHTWEIGHT:
+        raise HTTPException(503,
+            "Server in LIGHTWEIGHT mode — erase disabled.")
     sess = _need_session(req.image_id)
     img = sess["rgb"]
     mask_bytes = base64.b64decode(req.mask_b64)

@@ -1,0 +1,49 @@
+digraph L3 {
+  rankdir=LR; ranksep=0.40; nodesep=0.30;
+  bgcolor="#F8E5CC";
+  node [fontname="Times-Roman", fontsize=11, shape=box,
+        style="filled,rounded", color="#B8541E", fillcolor="white",
+        margin="0.12,0.07"];
+  edge [fontname="Times-Italic", fontsize=9, color="#0F1014",
+        arrowsize=0.7];
+  labelloc="t";
+  label=<<B><FONT POINT-SIZE="14" COLOR="#B8541E">Layer 3 — Operate on chosen scene</FONT></B>>;
+
+  scene [label="WORKING SCENE\n(1536 px)",
+         color="#2F7D32", fillcolor="#2F7D32",
+         fontcolor="white", fontname="Times-Bold"];
+
+  auto_mask [label="SAM 2 AutoMaskGen\n+ filter (area, stability, NMS)\n→ top 12 + CLIP labels\n→ AUTO-GALLERY"];
+  click_mask [label="user click\n→ SAM 2 click prompt\n→ 11 SDF-interp masks\n→ brush refine ±"];
+  active_mask [label="ACTIVE MASK",
+               color="#6E48AA", fontcolor="#6E48AA",
+               fontname="Times-Bold"];
+
+  isolate [label="ISOLATE\ncrop bbox · matte refine\npre-lift SR if mask < 5%"];
+  route [label="ROUTE (CLIP + Wide-Blob)\nsoft → Best Quality\nmask>25% → reject\nelse → Max"];
+
+  triposr [label="TripoSR (Mac MPS)\nsingle-view triplane\n→ marching cubes\n→ wrap-around colour"];
+  instantmesh [label="InstantMesh (RTX 4080)\nSSH-tunnel POST\n→ Zero123++ → LRM\n→ FlexiCubes"];
+
+  mesh_max [label="mesh +\nGaussian splat", shape=note, fillcolor="#F2F2F0"];
+  mesh_best [label="mesh +\nsplat", shape=note, fillcolor="#F2F2F0"];
+
+  edit [label="EDIT / ITERATE\nLaMa erase →\nSD inpaint replace →\nundo stack",
+        fillcolor="#FFEEDC"];
+
+  scene -> auto_mask;
+  scene -> click_mask;
+  auto_mask -> active_mask [label="auto"];
+  click_mask -> active_mask [label="manual"];
+  active_mask -> isolate;
+  isolate -> route;
+  route -> triposr [label="Max"];
+  route -> instantmesh [label="Best Quality"];
+  triposr -> mesh_max;
+  instantmesh -> mesh_best;
+  instantmesh -> triposr [style="dashed", color="#B8541E",
+                          label="OOM → silent fallback\n+ amber banner",
+                          fontcolor="#B8541E"];
+  mesh_max -> edit [style="dotted"];
+  mesh_best -> edit [style="dotted"];
+}

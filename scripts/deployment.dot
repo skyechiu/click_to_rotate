@@ -1,0 +1,20 @@
+digraph deploy {
+  rankdir=LR; ranksep=0.55; nodesep=0.45;
+  bgcolor="white";
+  node [fontname="Times-Roman", fontsize=11, shape=box,
+        style="filled,rounded", color="#1A1A1A", fillcolor="white",
+        margin="0.14,0.10"];
+  edge [fontname="Times-Italic", fontsize=9, color="#1A1A1A",
+        arrowsize=0.7];
+
+  browser [label="Browser\nany OS\nsingle-page app"];
+  cf      [label="Cloudflare Quick Tunnel\npublic URL\n→ home Mac:8000"];
+  mac     [label="Home Mac (always on)\nFastAPI · uvicorn :8000\nDepth Anything V2  ·  BLIP\nSAM 2  ·  CLIP  ·  Compel\nSD-1.5 + ControlNet\nTripoSR  ·  LaMa"];
+  school  [label="School RTX 4080\nUbuntu workstation\nInstantMesh only\nreached over SSH"];
+
+  browser -> cf [label="HTTPS"];
+  cf -> mac [label="loopback :8000"];
+  mac -> school [label="SSH -L 8001 (POST /lift)"];
+  school -> mac [style="dashed", color="#5A2A1F", arrowhead="vee",
+                 label="splat / mesh response", fontcolor="#5A2A1F"];
+}

@@ -98,6 +98,161 @@ def click_to_mask(image: np.ndarray, x: int, y: int) -> tuple[np.ndarray, tuple[
 
 
 # --------------------------------------------------------------------------- #
+# Auto-detect — multi-object selection surface (paper §5.62)
+# --------------------------------------------------------------------------- #
+#
+# Instead of click-to-segment (user must hunt-and-aim), run SAM 2's
+# AutomaticMaskGenerator over the whole image and return a curated list
+# of well-isolated objects with CLIP-derived semantic labels.  The
+# front-end renders these as a thumbnail gallery; user picks one and
+# proceeds to lift.  See paper §5.62 for the design rationale.
+
+def auto_detect_objects(
+    image: np.ndarray,
+    *,
+    max_objects: int = 12,
+    min_area_frac: float = 0.005,    # smaller than 0.5% = noise / sub-part
+    max_area_frac: float = 0.40,     # larger than 40% = "everything"
+    points_per_side: int = 32,
+    pred_iou_thresh: float = 0.86,
+    stability_score_thresh: float = 0.92,
+    min_mask_region_area: int = 1000,
+) -> list[dict]:
+    """Run SAM 2 auto-mask on the full image, label each, return top-K.
+
+    Returns
+    -------
+    list of dicts (one per detected object), sorted by stability_score
+    descending and capped at max_objects::
+
+        {
+            "mask": np.bool_ (H, W),
+            "bbox": (x0, y0, x1, y1),
+            "area_px": int,
+            "area_frac": float,
+            "stability_score": float,
+            "predicted_iou": float,
+            "label": str,                 # CLIP-predicted semantic label
+            "confidence": float,          # CLIP softmax confidence
+            "category": str,              # ROUTING_TABLE category
+        }
+
+    Returns ``[]`` if SAM 2 is unavailable.
+    """
+    try:
+        from sam2.automatic_mask_generator import SAM2AutomaticMaskGenerator
+    except ImportError:
+        logger.warning("sam2.automatic_mask_generator not available — "
+                       "auto_detect returning empty list.")
+        return []
+
+    predictor = _get_sam_predictor()
+    if predictor is None:
+        logger.warning("SAM 2 predictor not loaded — auto_detect returning empty.")
+        return []
+
+    H, W = image.shape[:2]
+    total_area = float(H * W)
+
+    # AutomaticMaskGenerator wants a model, not a predictor.  The predictor
+    # exposes `.model` as the underlying SAM2 module on recent sam2 versions.
+    model = getattr(predictor, "model", None)
+    if model is None:
+        # Some sam2 builds attach the model as `_model` instead.  Try both.
+        model = getattr(predictor, "_model", None)
+    if model is None:
+        logger.warning("Cannot find SAM2 underlying model on predictor — "
+                       "auto_detect aborted.")
+        return []
+
+    logger.info("auto_detect: starting SAM2 AutomaticMaskGenerator "
+                "(grid=%d×%d → %d candidates, IoU≥%.2f, stability≥%.2f) "
+                "on %dx%d image…",
+                points_per_side, points_per_side,
+                points_per_side * points_per_side,
+                pred_iou_thresh, stability_score_thresh, W, H)
+
+    generator = SAM2AutomaticMaskGenerator(
+        model=model,
+        points_per_side=points_per_side,
+        pred_iou_thresh=pred_iou_thresh,
+        stability_score_thresh=stability_score_thresh,
+        min_mask_region_area=min_mask_region_area,
+        output_mode="binary_mask",
+    )
+    raw_masks = generator.generate(image)
+    logger.info("auto_detect: SAM2 returned %d raw mask candidates.",
+                len(raw_masks))
+
+    # ── Filter by area + stability + dedupe ────────────────────────────
+    filtered = []
+    for m in raw_masks:
+        area = int(m["area"])
+        frac = area / total_area
+        if frac < min_area_frac or frac > max_area_frac:
+            continue
+        filtered.append({
+            "mask": np.asarray(m["segmentation"], dtype=bool),
+            "area_px": area,
+            "area_frac": frac,
+            "stability_score": float(m["stability_score"]),
+            "predicted_iou": float(m["predicted_iou"]),
+            # SAM 2's bbox is XYWH; convert to XYXY for our convention.
+            "bbox": _xywh_to_xyxy(m["bbox"]),
+        })
+    filtered.sort(key=lambda x: x["stability_score"], reverse=True)
+    logger.info("auto_detect: %d masks after area/stability filter.",
+                len(filtered))
+
+    # ── NMS / dedupe — drop masks with high IoU against an earlier kept one ──
+    kept: list[dict] = []
+    iou_threshold = 0.70
+    for cand in filtered:
+        if any(_mask_iou(cand["mask"], k["mask"]) > iou_threshold for k in kept):
+            continue
+        kept.append(cand)
+        if len(kept) >= max_objects:
+            break
+
+    logger.info("auto_detect: %d masks after NMS dedupe (IoU≤%.2f) → top %d kept.",
+                len(kept), iou_threshold, len(kept))
+
+    # ── CLIP-label each kept mask ──────────────────────────────────────
+    # ClassifyResult fields: .category, .label, .confidence, .routing
+    # (NOT .score — that was a previous-iteration field name).
+    try:
+        from .classify import classify_clicked_object
+        for cand in kept:
+            res = classify_clicked_object(image, cand["mask"])
+            cand["label"] = res.label
+            cand["confidence"] = float(res.confidence)
+            cand["category"] = res.category
+    except Exception as e:    # noqa: BLE001
+        logger.warning("auto_detect: CLIP labelling failed (%s) — "
+                       "returning masks without labels.", e)
+        for cand in kept:
+            cand.setdefault("label", "object")
+            cand.setdefault("confidence", 0.0)
+            cand.setdefault("category", "_unknown")
+
+    return kept
+
+
+def _xywh_to_xyxy(b) -> tuple[int, int, int, int]:
+    x, y, w, h = b
+    return (int(x), int(y), int(x + w), int(y + h))
+
+
+def _mask_iou(a: np.ndarray, b: np.ndarray) -> float:
+    """Intersection-over-union of two boolean masks of the same shape."""
+    inter = int(np.logical_and(a, b).sum())
+    if inter == 0:
+        return 0.0
+    union = int(np.logical_or(a, b).sum())
+    return inter / max(union, 1)
+
+
+# --------------------------------------------------------------------------- #
 # SAM2 path
 # --------------------------------------------------------------------------- #
 
