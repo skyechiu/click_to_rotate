@@ -1,13 +1,13 @@
 """
 pipeline/depth_adapter.py
 =========================
-Bridge from click_to_rotate to the canonical depth code in depth_pipeline/.
+Bridge from room_remix to the canonical depth code in depth_pipeline/.
 
 What it does
 ------------
-Lets click_to_rotate reuse ``depth_pipeline/indoor/02_depth_anything_v2.py``
+Lets room_remix reuse ``depth_pipeline/indoor/02_depth_anything_v2.py``
 instead of carrying its own duplicate ``DepthEstimator`` wrapper.  When
-the bridge fires, click_to_rotate's behaviour is identical to running
+the bridge fires, room_remix's behaviour is identical to running
 ``depth_pipeline``'s research code directly.
 
 Why importlib
@@ -21,8 +21,8 @@ Search order
 ------------
 The bridge tries to locate ``depth_pipeline/`` in this order:
 
-    1. sibling of click_to_rotate/        (e.g. both on Desktop)
-    2. parent of click_to_rotate/         (deeper nesting)
+    1. sibling of room_remix/        (e.g. both on Desktop)
+    2. parent of room_remix/         (deeper nesting)
     3. ~/Desktop/depth_pipeline/
     4. ~/Documents/depth_pipeline/
     5. cwd and cwd.parent

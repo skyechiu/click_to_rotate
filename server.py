@@ -1,7 +1,7 @@
 """
 server.py
 =========
-FastAPI backend for click_to_rotate.
+FastAPI backend for room_remix.
 
 Endpoints
 ---------
@@ -396,7 +396,7 @@ def _apply_mood_lut(rgb: np.ndarray, lut_name: str,
 # FastAPI app
 # --------------------------------------------------------------------------- #
 
-app = FastAPI(title="click_to_rotate", version="0.1")
+app = FastAPI(title="room_remix", version="0.1")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],

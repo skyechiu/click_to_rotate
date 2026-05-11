@@ -1,7 +1,7 @@
 {
   "_meta": {
     "version": 1,
-    "purpose": "Curated example scenes shown on the landing page hero strip. Each entry is a no-upload starting point so first-time visitors can experience the full pipeline (depth → caption → 53 styles → click-to-rotate) without producing a photo of their own. The `prompt` field is the Claude-engineered text-to-image prompt that produced the reference image — it serves both as educational content (good prompts read like cinematography briefs) and as a reproducibility artifact for the project paper.",
+    "purpose": "Curated example scenes shown on the landing page hero strip. Each entry is a no-upload starting point so first-time visitors can experience the full pipeline (depth → caption → 53 styles → room-remix) without producing a photo of their own. The `prompt` field is the Claude-engineered text-to-image prompt that produced the reference image — it serves both as educational content (good prompts read like cinematography briefs) and as a reproducibility artifact for the project paper.",
     "prompt_recipe": "Each prompt follows the same skeleton: [STYLE TAG] · [PRIMARY OBJECT + MATERIAL] · [SECONDARY ELEMENTS] · [LIGHTING] · [CAMERA / LENS] · [QUALITY MARKERS]. We deliberately concatenate descriptive phrases instead of full sentences — diffusion CLIP encoders are trained on caption noun-phrases (LAION), not on grammatical prose, so noun-heavy prompts score higher in CLIP-space relevance.",
     "image_gen_settings": {
       "model": "Flux.1 [dev] / SDXL Realistic Vision V5.1 / Midjourney v6.1",
@@ -59,8 +59,8 @@
       "id": "bedroom_canopy_maximalist",
       "filename": "bedroom_canopy_maximalist.webp",
       "name": "English Maximalist Canopy Bedroom",
-      "tagline": "Layered textiles + statement objects — the click-to-rotate showcase",
-      "best_for": "Object-isolation demo — a busy maximalist scene with 6+ distinct lift-able objects (canopy, folk figures, framed art, lamp, desk, ottoman) is the strongest stress test for SAM 2 + the click-to-rotate flow",
+      "tagline": "Layered textiles + statement objects — the room-remix showcase",
+      "best_for": "Object-isolation demo — a busy maximalist scene with 6+ distinct lift-able objects (canopy, folk figures, framed art, lamp, desk, ottoman) is the strongest stress test for SAM 2 + the room-remix flow",
       "category": "bedroom",
       "prompt": "An English maximalist bedroom in the Beata Heuman / William Yeoward tradition, antique half-tester bed with deep saffron-ochre velvet canopy and bullion-fringe valance, layered headboard in dusty pink toile and rust block-print cotton, profusion of cushions in faded antique kilim, Bargello flame-stitch and hand-embroidered crewelwork, hand-printed small-scale geometric wallpaper in ochre and faded teal (Soane-style), antique walnut writing desk with hand-painted scroll-leg apron, brass column lamp with ivory pleated shade, two folk-art carved-and-painted Mexican Day-of-the-Dead figurines, small oil landscape of a ruined castle in a tarnished gilt frame, antique sporting print in chinoiserie frame, vintage striped Mahdavi-style upholstered ottoman, hand-stitched cream waffle bedspread, indigo and rust geometric wool throw, terracotta painted plaster floor, soft candle-warm afternoon light, slight film grain, Fujifilm GFX 100S, 35mm prime, f/4.0, ISO 400, World of Interiors editorial photography, photorealistic, 8K",
       "negative_prompt": "modern furniture, clean minimalism, fluorescent lighting, white walls, glossy plastic, polished chrome, oversaturated, cartoon, illustration, watermark, text, people, distorted, fisheye, harsh flash",

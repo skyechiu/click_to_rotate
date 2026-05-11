@@ -2,12 +2,12 @@
 # packs everything into ~/Desktop/SkyeChiu_MSc_GenAI_Submission_2026/.
 # skips cache/, __pycache__/, build artefacts, raw datasets. keeps source,
 # presets, paper pdf, figures, prototype notebooks. about 500MB out.
-# run: bash ~/Desktop/click_to_rotate/scripts/build_submission.sh
+# run: bash ~/Desktop/room_remix/scripts/build_submission.sh
 
 set -e
 
 SUB=~/Desktop/SkyeChiu_MSc_GenAI_Submission_2026
-SRC_CR=~/Desktop/click_to_rotate
+SRC_CR=~/Desktop/room_remix
 SRC_TW=~/Desktop/testwork
 
 echo "Building submission at: $SUB"
@@ -197,7 +197,7 @@ and claims are the author's own.
 
 ## Contact
 
-hifour666@gmail.com
+skyechiu@outlook.com
 EOF
 echo "  done: top-level README"
 
@@ -205,7 +205,7 @@ echo "  done: top-level README"
 cat > "$SUB/01_FINAL_deployed_system/README.md" <<'EOF'
 # Deployed System — How to Run
 
-This folder contains the source code of the deployed click_to_rotate
+This folder contains the source code of the deployed room_remix
 single-image multi-style scene editor with per-object 3D lift.
 Open it locally on a Mac in three steps.
 
@@ -302,7 +302,7 @@ EOF
 cat > "$SUB/03_trial_and_error_prototypes/README.md" <<'EOF'
 # Trial-and-Error Prototypes
 
-Six prototypes were built before the deployed click_to_rotate system
+Six prototypes were built before the deployed room_remix system
 converged. Each is preserved with its own notebooks and output figures.
 
 | Folder | Status | Why it was abandoned |

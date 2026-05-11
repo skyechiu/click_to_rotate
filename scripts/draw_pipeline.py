@@ -61,7 +61,7 @@ ax.annotate("outdoor preset cluster (§4.4)\nscoped out — separate pipeline",
 
 # title
 ax.text(50, 33.0,
-        "click-to-rotate — end-to-end pipeline",
+        "room-remix — end-to-end pipeline",
         ha="center", va="top", fontsize=12.5, fontweight="bold", color=INK)
 ax.text(50, 30.4,
         "single photograph → 3 stylised candidates → masked region → triangle mesh / Gaussian splat in <60 s on a laptop",

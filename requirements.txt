@@ -1,4 +1,4 @@
-# click_to_rotate -- Mac (MPS) friendly versions
+# room_remix -- Mac (MPS) friendly versions
 # All comments are ASCII to keep pip's parser happy across versions.
 
 # ----- Web server -----

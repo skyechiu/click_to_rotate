@@ -6,27 +6,27 @@ remote execution on a Linux + CUDA box.
 
 Deploy on the school computer:
 
-    # 1. Push click_to_rotate to the school box (git or scp).
+    # 1. Push room_remix to the school box (git or scp).
     # 2. Clone InstantMesh next to it:
     cd ~
     git clone https://github.com/TencentARC/InstantMesh.git
     # 3. Install deps in a fresh conda env (Python 3.10/3.11 strongly recommended):
     conda create -n imesh python=3.11 -y
     conda activate imesh
-    cd ~/click_to_rotate
+    cd ~/room_remix
     pip install -r requirements.txt           # main project requirements
     cd ~/InstantMesh
     pip install -r requirements.txt           # InstantMesh requirements
     # nvdiffrast and texture_baker WILL build correctly here (CUDA available).
     # 4. Run this server:
-    cd ~/click_to_rotate
+    cd ~/room_remix
     python remote/instantmesh_server.py --port 8001
 
 On your Mac, set up an SSH port forward:
 
     ssh -L 8001:localhost:8001 you@school.box
 
-Mac-side click_to_rotate's /api/lift will route quality="best-quality"
+Mac-side room_remix's /api/lift will route quality="best-quality"
 requests to http://localhost:8001/lift, which the SSH tunnel forwards
 to the school box's port 8001.
 """

@@ -29,7 +29,7 @@ def panel(xc, yc, w, h, top, lines, accent, label_pos="top"):
 # Three columns
 # 1. Client
 panel(12, 28, 18, 22, "User device",
-      ["browser (any OS)", "click-to-rotate webapp",
+      ["browser (any OS)", "room-remix webapp",
        "FastAPI client → SPA",
        "splat / mesh viewer",
        "WebGL Gaussian-splat"], INK)
@@ -75,7 +75,7 @@ arrow(79, 73, 25, GREEN, ls="--", label="splat / mesh response", ly=22)
 
 # Title strip
 ax.text(50, 47,
-        "click-to-rotate — deployment architecture",
+        "room-remix — deployment architecture",
         ha="center", va="top", fontsize=13.5, fontweight="bold", color=INK)
 ax.text(50, 44.4,
         "thin client over the public internet → home Mac orchestrates → school workstation only for the heavy 3D-lift backbone",

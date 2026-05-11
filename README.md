@@ -1,4 +1,4 @@
-# click_to_rotate
+# room_remix
 
 **Single-image multi-style scene editor with per-object 3D lift.**
 Upload a photograph, get 53 stylised re-renderings, click any object,
@@ -37,8 +37,8 @@ cinematic, illustration, mood.
 ## Quick start (3 steps, ~5 minutes on a Mac)
 
 ```bash
-git clone https://github.com/skyechiu/click_to_rotate.git
-cd click_to_rotate
+git clone https://github.com/skyechiu/room_remix.git
+cd room_remix
 pip install -r requirements.txt
 python server.py
 ```
@@ -112,7 +112,7 @@ python scripts/eval_vkitti_controlnet.py --help     # CLIP-score + FID over 6 ch
 ## Critical reflective paper
 
 Available on request (the MSc submission paper, 38 pages). Email
-**hifour666@gmail.com** if you'd like a copy.
+**skyechiu@outlook.com** if you'd like a copy.
 
 Headline findings the paper documents:
 

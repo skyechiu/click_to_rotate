@@ -10,7 +10,7 @@ your Mac runs everything else.
 
 ```
 [ Mac ]                          ssh -L 8001:localhost:8001 user@school
-click_to_rotate                                |
+room_remix                                |
 http://localhost:8000                          v
        |                              [ Linux + NVIDIA ]
        |  /api/lift                   instantmesh_server
@@ -28,7 +28,7 @@ school box's `localhost:8001`.  No other network setup needed.
    ```bash
    ssh user@school.box
    cd ~
-   git clone <your click_to_rotate remote> click_to_rotate
+   git clone <your room_remix remote> room_remix
    git clone https://github.com/TencentARC/InstantMesh.git
    ```
 
@@ -42,7 +42,7 @@ school box's `localhost:8001`.  No other network setup needed.
 3. **Install deps** (works on Linux + CUDA, the things that fail on Mac
    compile fine here):
    ```bash
-   cd ~/click_to_rotate
+   cd ~/room_remix
    pip install -r requirements.txt
    pip install fastapi uvicorn requests pillow
 
@@ -53,7 +53,7 @@ school box's `localhost:8001`.  No other network setup needed.
 4. **Start the service** (warm up = pre-load weights at startup so the
    first lift isn't a 5 GB download wait):
    ```bash
-   cd ~/click_to_rotate
+   cd ~/room_remix
    python remote/instantmesh_server.py --port 8001 --warmup
    ```
    Leave this running.  Use `tmux` / `screen` to detach if you want it
@@ -84,7 +84,7 @@ school box's `localhost:8001`.  No other network setup needed.
    # → {"status":"ok","service":"instantmesh-remote","model_loaded":true}
    ```
 
-3. **Run click_to_rotate as usual**:
+3. **Run room_remix as usual**:
    ```bash
    python server.py
    ```

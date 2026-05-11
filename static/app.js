@@ -1,5 +1,5 @@
 /*
- * app.js — click_to_rotate full pipeline wizard
+ * app.js — room_remix full pipeline wizard
  * ==============================================
  * Step 1: upload  →  Step 2: depth  →  Step 3: pick style  →
  * Step 4: stylize →  Step 5: confirm →  Step 6: click (rotate or erase)
@@ -3003,7 +3003,7 @@ async function onCommit() {
 function downloadComposite() {
   const a = document.createElement('a');
   a.href = $('#composite-img').src;
-  a.download = 'click_to_rotate_composite.png';
+  a.download = 'room_remix_composite.png';
   a.click();
 }
 

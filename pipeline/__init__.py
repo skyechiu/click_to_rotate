@@ -1,1 +1,1 @@
-"""click_to_rotate pipeline package."""
+"""room_remix pipeline package."""
