@@ -1,138 +1,151 @@
-# click_to_rotate — Click an Object, Rotate It in 3D
+# click_to_rotate
 
-A **single-click → 3D-rotate** demo for stylized indoor scenes. Inspired by
-Adobe Photoshop's *Rotate Object* feature (Project Turn Style), but extended
-to non-photoreal scenes (Cyberpunk, Ghibli, etc.).
+**Single-image multi-style scene editor with per-object 3D lift.**
+Upload a photograph, get 53 stylised re-renderings, click any object,
+rotate it as a 3D mesh in the browser.
 
-```
-You see a stylized image  →  click an object  →  it lifts to 3D
-→  drag to rotate  →  commit  →  it bakes back into the scene
-```
+[![Mac](https://img.shields.io/badge/macOS-Apple%20Silicon-black?logo=apple)](https://www.apple.com/macos/)
+[![Python](https://img.shields.io/badge/Python-3.11+-blue?logo=python)](https://www.python.org/)
+[![Stable Diffusion](https://img.shields.io/badge/Stable%20Diffusion-1.5-purple)](https://huggingface.co/runwayml/stable-diffusion-v1-5)
+[![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 
-## Pipeline (5 stages)
+---
 
-1. **Click → Mask** — SAM2 in click-prompt mode (Adobe's segmentation step)
-2. **Isolate** — crop, centre, transparent background
-3. **Lift to Splats** — image → 3D Gaussian Splats.  **Two paths**:
-   * **legacy (`fast` / `full`)** — depth-backproject from the front view.
-     Cheap (~3 s) but the splats are isotropic dots and the geometry
-     "deforms" when rotated more than ~30°.
-   * **v2 multi-view (`medium` / `high` / `max`)** — joint multi-view
-     diffusion (ImageDream / MVDream) → per-view normals (Marigold) →
-     cross-view pointmap prior (DUSt3R) → differentiable 3DGS optimisation
-     with four regularisation terms → optional SDS refinement (SD-1.5 as
-     critic).  Slower (3–10 min) but produces clean anisotropic Gaussians
-     that hold up under 360° rotation.
-4. **Render Preview** — low-res Three.js render in the browser, rotates at 60 fps
-5. **Style-Harmonize Composite** — bake the rotated object back into the
-   stylized scene.  Two paths, both implemented:
-   * **v1** — alpha-feather composite (always works, <50 ms, no model)
-   * **v2** — SD-1.5 inpaint on a *seam band* + IP-Adapter style guidance
-     from the scene itself.  Object interior and far background stay
-     bit-exact; only the seam is regenerated to reconcile lighting and
-     palette.  This is the **paper contribution slot** — see
-     `pipeline/style_harmonize.py` for the full implementation.
+## What it does
 
-### Quality presets (the dropdown in the UI)
+Built as an MSc Generative AI for Media project (NCCA Bournemouth, 2026).
+Wires thirteen open-source models from five research groups into a
+five-minute browser workflow that runs on a consumer Apple Silicon
+laptop, with one optional CUDA workstation for the heaviest backbone.
 
-| Preset    | Time on M2 | Pipeline                                                    | When to use            |
-|-----------|------------|-------------------------------------------------------------|------------------------|
-| `fast`    | 3 s        | depth-backproject only                                      | UI smoke test          |
-| `full`    | 60 s       | depth + Zero123-plus back-fill                              | Single-pass demo       |
-| `medium`  | 3 min      | ImageDream + 4 reg-terms + GS optim                         | Default for "doesn't deform" |
-| `high`    | 5 min      | medium + Marigold normals + SDS refine                      | Recommended for paper figs |
-| `max`     | 10 min     | high + DUSt3R pointmap prior                                | Best quality, "max" stability |
+| Step | Model | Where it runs |
+|---|---|---|
+| Depth | Depth Anything V2 (Large) | Mac MPS |
+| Caption | BLIP-Large + Claude Sonnet 4.5 vision (opt.) | Mac MPS + Anthropic API |
+| Stylise (53 presets) | Realistic Vision V5.1 + ControlNet (Depth + Canny) | Mac MPS |
+| Click → mask | SAM 2 (Hiera-Large) | Mac MPS |
+| Auto-detect gallery | SAM 2 AutoMaskGenerator + CLIP | Mac MPS |
+| 3D lift (fast) | TripoSR | Mac MPS |
+| 3D lift (quality) | InstantMesh | Remote RTX 4080 (SSH tunnel) |
+| Erase / replace | LaMa + SD inpaint | Mac MPS |
 
-## Mac compatibility
+53 style presets across 6 categories: interior, photography, archviz,
+cinematic, illustration, mood.
 
-Tested on Apple Silicon (M-series). All ML steps support MPS.
+---
 
-| Stage                       | Memory | Time on M2  | Required? |
-|-----------------------------|--------|-------------|-----------|
-| SAM2-small (click)          | ~600 MB | 0.5–1 s    | Yes       |
-| Depth Anything V2 small     | ~400 MB | 0.5–1 s    | Yes       |
-| Zero123-plus (back fill)    | ~5 GB   | 15–25 s    | Optional  |
-| Style-Harmonize (SD+IP-Adp) | ~6 GB   | 25–40 s    | Optional  |
-| Browser GS renderer         | <100 MB | 60 fps     | Yes       |
-
-**Fast path** (SAM2 + depth only): under 3 s end-to-end.
-**Full path** (with Zero123 + Harmonize): ~60 s end-to-end.
-
-Both paths work on the same Mac — switch via the *Quality* toggle in the UI.
-
-## Install
+## Quick start (3 steps, ~5 minutes on a Mac)
 
 ```bash
+git clone https://github.com/skyechiu/click_to_rotate.git
 cd click_to_rotate
-python3.10 -m venv .venv
-source .venv/bin/activate
 pip install -r requirements.txt
+python server.py
 ```
 
-The first run downloads SAM2 (~150 MB) and Depth Anything V2 (~400 MB) into
-`./cache/`.  Zero123-plus and Stable-Diffusion+IP-Adapter download lazily
-on first use of the *Full* quality preset.
+Open **[http://localhost:8000](http://localhost:8000)** in any browser
+once the terminal prints `Application startup complete`.
 
-## Run
+The landing page has four clickable hero photos (forest-green kitchen,
+warm-minimalism living room, celadon-sofa living room, maximalist
+canopy bedroom). Clicking any one runs the full pipeline without you
+needing to upload anything.
+
+### Cross-platform
+
+The system auto-detects compute device (`pipeline/common.py:auto_device`):
+
+1. **CUDA** (NVIDIA GPU on Windows / Linux)
+2. **MPS** (Apple Silicon Mac)
+3. **CPU** (fallback, slow but works)
+
+### Lightweight mode (no model downloads, UI-only)
 
 ```bash
-python server.py
-# → open http://127.0.0.1:8000 in your browser
+LIGHTWEIGHT=1 python server.py        # macOS / Linux
+$env:LIGHTWEIGHT="1"; python server.py  # Windows PowerShell
 ```
 
-The page shows: **upload box → image canvas → quality toggle → 3D viewer**.
+Useful for kicking the tyres on the UI without the ~8 GB first-launch
+model download. Stylise returns HTTP 503; everything else works.
 
-## Folder layout
+---
+
+## Architecture
 
 ```
-click_to_rotate/
-├── README.md                this file
-├── requirements.txt
-├── server.py                FastAPI app, serves static/ + 5 endpoints
-├── pipeline/
-│   ├── common.py            device, paths, lazy-load helpers
-│   ├── click_segment.py     ① SAM2 click → mask
-│   ├── object_isolate.py    ② crop / centre / transparent-bg
-│   ├── lift_to_splat.py     ③ image → 3D Gaussian Splats (.splat file)
-│   ├── render_views.py      ④ optional Zero123-plus back-side fill
-│   └── style_harmonize.py   ⑤ composite rotated object back into scene
-├── static/                  vanilla HTML+JS frontend (no build step)
-│   ├── index.html
-│   ├── app.js               click / rotate / commit interaction
-│   ├── viewer.js            Three.js point-based GS renderer
-│   └── style.css
-├── cache/                   model + scratch downloads (gitignored)
-└── examples/                drop your stylized PNGs here
+                                     CONSUMER MAC                       SCHOOL WORKSTATION
+                                  ┌────────────────────────────┐        ┌──────────────────┐
+                                  │  FastAPI orchestrator      │        │  InstantMesh     │
+   Browser  ──── HTTP ────────►   │  ──┬── depth_adapter       │        │  (CUDA 16 GiB)   │
+   (anywhere)                     │    ├── caption             │        │                  │
+                                  │    ├── stylize             │        └────────▲─────────┘
+                                  │    │   (SD-1.5 + 2× ControlNet)              │
+                                  │    ├── click_segment       │     SSH tunnel  │
+                                  │    │   (SAM 2 + CLIP)      │ ────────────────┘
+                                  │    ├── classify            │     (optional)
+                                  │    └── triposr_lift  ─── local fallback
+                                  └────────────────────────────┘
 ```
 
-## Endpoints (for power users)
+Heterogeneous deployment: orchestration on Mac, lift backbone behind one
+HTTP contract that hot-swaps between local TripoSR and remote InstantMesh.
+When the SSH tunnel drops, the lift route silently falls back to TripoSR
+and surfaces the substitution with a visible amber banner (no silent
+failure).
 
-| Method | Path                  | Body                                 | Returns                      |
-|--------|-----------------------|--------------------------------------|------------------------------|
-| POST   | `/api/upload`         | image file                           | `{image_id, w, h}`           |
-| POST   | `/api/click`          | `{image_id, x, y}`                   | `{mask_png_b64, bbox}`       |
-| POST   | `/api/lift`           | `{image_id, mask_b64, quality}`      | `{splat_url, n_points}`      |
-| POST   | `/api/harmonize`      | `{image_id, splat_url, view_matrix}` | `{composite_png_b64}`        |
-| GET    | `/api/health`         | —                                    | model load status            |
+---
 
-## Provenance
+## Reproducibility scripts
 
-This folder reuses ideas from your `spatial_synthesis` work:
-- SAM2 wrapper pattern from `spatial_synthesis/core/segmentor.py`
-- Depth Anything V2 wrapper from `depth_pipeline/indoor/02_depth_anything_v2.py`
-- 3D Gaussian Splat representation from `spatial_synthesis/core/gaussian_splat.py`
+```bash
+python scripts/render_mosaic.py --help              # scene × style mosaic
+python scripts/render_all_styles.py --help          # one input × every style
+python scripts/render_all_styles_by_category.py     # category-grouped mosaic
+python scripts/render_hero_depths.py                # 2×2 hero + depth figure
+python scripts/eval_lift_backbones.py --help        # TripoSR vs InstantMesh vs SF3D vs TRELLIS
+python scripts/eval_vkitti_controlnet.py --help     # CLIP-score + FID over 6 checkpoints
+```
 
-## Limits
+---
 
-* GS-LRM (Adobe's image-to-3D backbone) is **not** included — it requires
-  ~16 GB GPU. We use depth+backproject on the isolated object instead, which
-  works well because objects have clear boundaries and rich texture (the
-  failure mode of scene-level depth is avoided).
-* The v2 Style-Harmonize uses SD-1.5 inpaint at 512×512 native resolution
-  on a focused crop around the seam — keeps quality high without sending
-  the whole scene through diffusion.  IP-Adapter (`h94/IP-Adapter`,
-  ~700 MB) is the style anchor; it makes the regenerated seam band
-  pick up the scene's stylistic palette without any prompt tuning.
-* Default seam band parameters (`dilate=18 px, erode=4 px, feather=5 px`)
-  were chosen for 1024-ish stylized renders; tune in
-  `_diffusion_harmonize` for very small / very large objects.
+## Critical reflective paper
+
+Available on request (the MSc submission paper, 38 pages). Email
+**hifour666@gmail.com** if you'd like a copy.
+
+Headline findings the paper documents:
+
+- 53-style preset library calibration: per-style strength + ControlNet
+  conditioning scale, four-version caption sanitiser iteration history,
+  multi-anchor prompt construction as the fix for LAION pollution
+- Quantitative ControlNet checkpoint selection on V-KITTI 2 (six
+  checkpoints, CLIP-score + FID)
+- Head-to-head 3D lift comparison: TripoSR vs InstantMesh vs SF3D vs
+  TRELLIS (wall-clock, peak VRAM, vertex count, OOM rate, Chamfer)
+- Four abandoned indoor prototypes preserved with their outputs as
+  primary evidence rather than as background, including one with
+  measured negative ablation results (NC2 −83%, NC3 −51%)
+- Seven-theme critical reflection on the silent-failure pattern,
+  calibration-versus-prompt-engineering, memory budgets meeting
+  deployment hardware, and the LAION-pollution attractor
+
+---
+
+## Tech stack
+
+`FastAPI` · `PyTorch` · `diffusers` · `transformers` · `Compel`
+(long-prompt encoder) · `SAM 2` · `Depth Anything V2` · `TripoSR` ·
+`InstantMesh` · `LaMa` (Fourier-conv inpainting) · `rembg` (U²-Net) ·
+`scikit-image` (marching cubes) · `trimesh` · `pillow_heif` (HEIC)
+
+---
+
+## License
+
+MIT — see [LICENSE](LICENSE).
+
+## Citation
+
+If this project helped your work, please cite the MSc paper (available
+on request, contact above).
