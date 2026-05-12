@@ -1,5 +1,8 @@
 # room_remix
 
+**🚀 Live demo:** [huggingface.co/spaces/skye6/room_remix-demo](https://huggingface.co/spaces/skye6/room_remix-demo)
+*(CPU-only, ~5-15 min per run · full speed locally — see Quick start below)*
+
 **Single-image multi-style scene editor with per-object 3D lift.**
 Upload a photograph, get 53 stylised re-renderings, click any object,
 rotate it as a 3D mesh in the browser.
