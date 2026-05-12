@@ -1,7 +1,8 @@
 # room_remix
 
 **🚀 Live demo:** [huggingface.co/spaces/skye6/room_remix-demo](https://huggingface.co/spaces/skye6/room_remix-demo)
-*(CPU-only, ~5-15 min per run · full speed locally — see Quick start below)*
+
+> Cloud demo runs the **depth + stylize** path only. Click-to-segment, erase, and per-object 3D lift were left out of the deployment — they're slow or unstable on the free-tier CPU. Run the full pipeline locally via the Quick start below.
 
 **Single-image multi-style scene editor with per-object 3D lift.**
 Upload a photograph, get 53 stylised re-renderings, click any object,
