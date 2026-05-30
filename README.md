@@ -1,4 +1,4 @@
-# room_remix
+# AI Scene Manipulation Pipeline
 
 **🚀 Live demo:** [huggingface.co/spaces/skye6/room_remix-demo](https://huggingface.co/spaces/skye6/room_remix-demo)
 
