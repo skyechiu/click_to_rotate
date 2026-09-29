@@ -1,5 +1,7 @@
 # AI Scene Manipulation Pipeline
 
+**Portfolio:** https://skyechiu.com
+
 **🚀 Live demo:** [huggingface.co/spaces/skye6/room_remix-demo](https://huggingface.co/spaces/skye6/room_remix-demo)
 
 > Cloud demo runs the **depth + stylize** path only. Click-to-segment, erase, and per-object 3D lift were left out of the deployment — they're slow or unstable on the free-tier CPU. Run the full pipeline locally via the Quick start below.
